@@ -2,7 +2,7 @@
 
 **在 Apple Silicon Mac 上，用一段参考人声为文字配音。** 导入录音、挑选音色、调整语气，再把满意的版本导出为 WAV。模型准备好后，整个过程可以离线完成。
 
-IndexTTSMac 是一款基于 [IndexTTS 2.0](https://github.com/index-tts/index-tts) 的原生 macOS 应用。界面使用 SwiftUI，推理使用 Swift 和 MLX，采用非量化 FP32 权重和 25 步扩散。Python 只用于构建和准备模型。
+IndexTTSMac 是一款基于 [IndexTTS 2.0](https://github.com/index-tts/index-tts) 的原生 macOS 应用。界面使用 SwiftUI，推理使用 Swift 和 MLX，采用非量化 FP32 权重和 25 步扩散。Lite 版首次下载、转换模型和生成配音都在应用内完成。
 
 [快速开始](#快速开始) · [使用指南](Docs/USAGE.md) · [开发指南](Docs/DEVELOPMENT.md) · [深色界面](Docs/compact.png) · [许可与致谢](#许可与致谢)
 
@@ -21,14 +21,13 @@ IndexTTSMac 是一款基于 [IndexTTS 2.0](https://github.com/index-tts/index-tt
 
 ## 快速开始
 
-本仓库提供源码。首次构建需要访问 GitHub，首次准备模型需要访问 Hugging Face。安装前请阅读[模型许可](Notices/IndexTTS-ZH.txt)。
+本仓库提供源码。首次构建需要访问 GitHub，Lite 版首次下载模型需要访问 Hugging Face。安装前请阅读[模型许可](Notices/IndexTTS-ZH.txt)。
 
 | 项目 | 要求 |
 | --- | --- |
 | 电脑与系统 | Apple Silicon Mac，macOS 14 或更高版本 |
 | 构建工具 | 完整 Xcode、Metal 工具链、Git 和 Python 3 |
-| 模型准备 | 首次转换辅助权重需要 [uv](https://docs.astral.sh/uv/) |
-| 磁盘空间 | 模型约 6.09 GB，准备模型时请预留至少 12 GB，构建缓存另计 |
+| 磁盘空间 | 模型约 6.09 GB，准备模型时请预留至少 8 GB，构建缓存另计 |
 
 ### 1. 构建应用
 
@@ -41,21 +40,17 @@ xcrun metal --version
 
 构建完成后，项目目录里会出现 `IndexTTSMac.app`。若 Metal 版本检查失败，请先确认 Xcode 的 Metal 工具链已安装。
 
-### 2. 准备模型
-
-首次使用时，在项目目录运行以下命令。脚本会下载缺失文件、转换辅助权重并校验 SHA-256。下载中断后可以再次运行。
-
-```sh
-./prepare.command
-```
-
-模型默认保存在 `~/Library/Application Support/IndexTTSMac/Models/standard`。**重新构建应用时，无需再次下载模型。** 已有匹配的完整模型可跳过这一步，启动后从顶栏选择模型目录。只有部分权重时，参见[导入已有文件](Docs/USAGE.md#导入已有文件)。
-
-### 3. 启动
+### 2. 启动 Lite 版
 
 ```sh
 open ./IndexTTSMac.app
 ```
+
+![初次启动时可下载模型或导入已有目录](Docs/setup.png)
+
+- **首次下载**　点「立即下载」，等待约 6.09 GB 文件下载完成。应用自动整理和校验权重，随后进入工作台。需要保存在其他磁盘时，先点「更改」选择专用文件夹。
+- **已有模型**　点「导入已有模型」，选择[包含 11 个文件的目录](Docs/USAGE.md#导入已有文件)。默认目录已有完整模型时会直接校验，无需下载。
+- **中途退出**　再次打开应用，点「继续下载」。下载只在应用运行时进行。
 
 顶栏显示「IndexTTS 2.0」后即可生成。每次生成都会重新校验并加载模型，短句也需要等待加载完成。
 

@@ -23,7 +23,6 @@ struct StudioApp: App {
                     termination.studio = studio
                     NSApp.setActivationPolicy(.regular)
                     NSApp.activate(ignoringOtherApps: true)
-                    if !studio.busy && !studio.checked { studio.start(checkOnly: true) }
                 }
         }
         .defaultSize(width: min(1360,NSScreen.main?.visibleFrame.width ?? 1120),height:min(820,(NSScreen.main?.visibleFrame.height ?? 750)-36))
@@ -32,35 +31,10 @@ struct StudioApp: App {
     }
 }
 
-extension Color {
-    static let studio = Color(nsColor:NSColor(name:nil) { appearance in
-        appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua
-            ? NSColor(srgbRed:0.21,green:0.81,blue:0.72,alpha:1)
-            : NSColor(srgbRed:0.008,green:0.46,blue:0.42,alpha:1)
-    })
-    static let card = Color(nsColor:NSColor(name:nil) { appearance in
-        appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ?
-        NSColor(white:0.155,alpha:1) : .white
-    })
-    static let workspace = Color(nsColor:NSColor(name:nil) { appearance in
-        appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ?
-        NSColor(white:0.105,alpha:1) : NSColor(srgbRed:0.942,green:0.95,blue:0.96,alpha:1)
-    })
-}
-extension View {
-    func sectionLabel() -> some View { font(.system(size:15,weight:.semibold)) }
-    func note() -> some View { font(.system(size:12)).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true) }
-    func panel(_ pad: CGFloat = 17) -> some View {
-        padding(pad).background(Color.card,in:RoundedRectangle(cornerRadius:16))
-            .overlay(RoundedRectangle(cornerRadius:16).stroke(Color.primary.opacity(0.065)))
-            .shadow(color:.black.opacity(0.028),radius:6,y:2)
-    }
-}
-
 struct WindowContent: View {
     @ObservedObject var studio: Studio
     @ObservedObject var recorder: Recorder
-    @State private var preparation = false
+    @StateObject private var setup = ModelSetup()
     init(studio: Studio) { self.studio = studio; recorder = studio.recorder }
     var body: some View {
         GeometryReader { geo in
@@ -90,15 +64,23 @@ struct WindowContent: View {
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in
             if !studio.busy { studio.checkLinks() }
         }
-        .alert("准备 IndexTTS 2.0 FP32",isPresented:$preparation) {
-            Button("打开准备工具") {
-                guard let url = Bundle.main.url(forResource:"prepare",withExtension:"command"),NSWorkspace.shared.open(url) else {
-                    studio.fail("请在项目目录运行 prepare.command"); return
+        .onAppear { setup.startup(studio) }
+        .onDisappear { setup.pause() }
+        .disabled(setup.shown)
+        .accessibilityHidden(setup.shown)
+        .overlay {
+            if setup.shown {
+                ZStack {
+                    Color.black.opacity(0.24).ignoresSafeArea()
+                    ModelSetupView(setup:setup,studio:studio)
+                        .clipShape(RoundedRectangle(cornerRadius:22,style:.continuous))
+                        .overlay(RoundedRectangle(cornerRadius:22,style:.continuous).stroke(.primary.opacity(0.08)))
+                        .shadow(color:.black.opacity(0.22),radius:24,y:12)
                 }
             }
-            Button("取消",role:.cancel) {}
-        } message: {
-            Text("预留 12 GB。终端工具使用 Python 3，缺少转换文件时才需要 uv。主模型来自 Hugging Face，辅助权重优先只读复用 YZY 文件。中断可重试。完成后选择「默认目录」。请先阅读随附许可。")
+        }
+        .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)) { _ in
+            setup.pause()
         }
     }
     var references: some View {
@@ -123,12 +105,12 @@ struct WindowContent: View {
             Menu {
                 Text("IndexTTS 2.0 · MLX · FP32 · 25 步")
                 Text(studio.model.path)
-                Button("选择模型目录…") { studio.choose(folder:true) }
-                Button("默认目录") { studio.select(Studio.standard) }
-                Button("重新校验") { studio.start(checkOnly:true) }
+                Button("选择模型目录…") { setup.selectFolder(forImport:true,studio:studio) }
+                Button("默认目录") { setup.verify(Studio.standard,studio:studio) }
+                Button("重新校验") { setup.verify(studio.model,studio:studio) }
                 Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([studio.model]) }
                 Divider()
-                Button("准备模型…") { preparation = true }
+                Button("下载或导入模型…") { setup.shown = true }
             } label: {
                 HStack(spacing:6) {
                     Circle().fill(studio.checked ? Color.studio : .orange).frame(width:7,height:7)

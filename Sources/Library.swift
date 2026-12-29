@@ -161,11 +161,13 @@ struct DrawerView: View {
                     .background(Color.card,in:RoundedRectangle(cornerRadius:12))
                 Text(studio.inputIssue ?? "\(studio.script.count) 字").foregroundStyle(.secondary)
             case .examples:
-                Text("本地预设只更换稿件和情感。点击下方导入，可读取 YZY 自带的十组常规示例。").note()
-                Button("导入 YZY 自带示例",systemImage:"square.and.arrow.down") {
-                    Task {
-                        do { studio.samples = try await Task.detached { try Sample.read() }.value; error = "" }
-                        catch { self.error = "未找到完整的 YZY 示例，可直接使用本地预设。" }
+                Text("选择预设可更换稿件和情感，保留当前参考音色。").note()
+                if FileManager.default.fileExists(atPath:Sample.base.appendingPathComponent("cases.jsonl").path) {
+                    Button("导入 YZY 自带示例",systemImage:"square.and.arrow.down") {
+                        Task {
+                            do { studio.samples = try await Task.detached { try Sample.read() }.value; error = "" }
+                            catch { self.error = "未找到完整的 YZY 示例，可直接使用本地预设。" }
+                        }
                     }
                 }
                 ScrollView {

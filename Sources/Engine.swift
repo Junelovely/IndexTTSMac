@@ -25,7 +25,7 @@ enum Engine {
                 let name = String(fields[1])
                 status("校验 " + name)
                 guard let handle = try? FileHandle(forReadingFrom: dir.appendingPathComponent(name)) else {
-                    throw Failure("无法读取 \(name)。请选择完整模型目录或运行「准备模型」。")
+                    throw Failure("无法读取 \(name)。请选择完整模型目录或使用「下载或导入模型」。")
                 }
                 defer { try? handle.close() }
                 var hash = SHA256()

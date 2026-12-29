@@ -2,13 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>IndexTTSMac</string>
-<key>CFBundleIdentifier</key><string>local.indexttsmac.studio</string>
+<key>CFBundleIdentifier</key><string>local.indexttsmac.studio.lite</string>
 <key>CFBundleName</key><string>IndexTTSMac</string>
-<key>CFBundleDisplayName</key><string>本地配音</string>
+<key>CFBundleDisplayName</key><string>IndexTTSMac Lite</string>
 <key>CFBundleIconFile</key><string>Studio.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.0</string>
-<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleShortVersionString</key><string>2.1</string>
+<key>CFBundleVersion</key><string>3</string>
 <key>NSMicrophoneUsageDescription</key><string>仅在你主动录制参考音色或情绪时使用麦克风。音频留在本机。</string>
 <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>

@@ -30,7 +30,7 @@ open ./IndexTTSMac.app
 | 编辑状态、录音和文件操作 | [Studio](../Sources/Studio.swift)、[Actions](../Sources/Actions.swift)、[Audio](../Sources/Audio.swift)、[Recorder](../Sources/Recorder.swift)、[Vault](../Sources/Vault.swift) |
 | 文本规范化、分段和参数 | [Script](../Sources/Script.swift)、[Plan](../Sources/Plan.swift)、[Jobs](../Sources/Jobs.swift) |
 | 推理、进度、取消和重试 | [main](../Sources/main.swift)、[Worker](../Sources/Worker.swift)、[Engine](../Sources/Engine.swift) |
-| 模型准备与引擎适配 | [prepare.py](../prepare.py)、[integrate.py](../integrate.py) |
+| 模型准备与引擎适配 | [ModelSetup](../Sources/ModelSetup.swift)、[ModelTransfer](../Sources/ModelTransfer.swift)、[ModelAssets](../Sources/ModelAssets.swift)、[integrate.py](../integrate.py) |
 
 每个任务由应用自己的 `--job` 子进程执行。主进程管理界面、进度、取消、试听和导出。每次任务重新校验并加载模型，因此短句也有启动开销。子进程结束后可以释放模型内存。
 
@@ -59,3 +59,12 @@ INDEXTTS_TEST_EXAMPLES="$HOME/IndexTTS-examples" ./test.sh integration
 ```
 
 测试音频、日志、模型、个人目录和本机构建产物均应留在本机。提交前请检查 `git diff --cached --stat` 及实际文件内容。
+
+
+## Lite 版下载与验证
+
+[ModelPlan.json](../Resources/ModelPlan.json) 固定了上游提交、下载长度、校验值、张量头信息与文件布局。清单不含参数数据。运行时只读取固定布局的字节区间，不反序列化 Python 对象。切换权重版本时，需同时更新下载清单与最终文件哈希，并与参考转换结果逐项比对。
+
+`./test.sh` 包含本地 HTTP 服务模拟的中断、跨进程续传、错误范围、校验失败和文件冲突测试。运行 `bash Tests/setup.sh` 可在有图形会话和完整模型的 Mac 上验证欢迎窗口、目录导入、重新启动和进入工作台。可把已有模型目录作为第一个参数传入。
+
+`prepare.py` 和 `prepare.command` 保留为开发时的参考转换工具，不随 Lite 应用打包。构建 Lite 只需 Python 标准库。直接使用参考工具转换原始辅助权重时仍需 uv。

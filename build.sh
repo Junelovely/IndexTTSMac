@@ -22,7 +22,7 @@ cp "$PRODUCTS/IndexTTSMac" "$APP/Contents/MacOS/"
 cp "$ROOT/Info.plist" "$APP/Contents/"
 ditto "$PRODUCTS/mlx-swift_Cmlx.bundle" "$RES/mlx-swift_Cmlx.bundle"
 test -s "$RES/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib"
-cp "$ROOT/"*.sha256 "$ROOT/prepare.py" "$ROOT/prepare.command" "$RES/"
+cp "$ROOT/main.sha256" "$ROOT/converted.sha256" "$ROOT/Resources/ModelPlan.json" "$RES/"
 ditto "$ROOT/Notices" "$RES/Notices"
 cp "$ROOT/LICENSE" "$RES/Notices/IndexTTSMac-MIT.txt"
 mkdir -p "$C/Studio.iconset"
@@ -33,7 +33,7 @@ codesign --verify --deep --strict "$APP"
 MODE=create
 if [[ -e "$DEST" || -L "$DEST" ]]; then
     if [[ -L "$DEST" || ! -d "$DEST" ]] ||
-       [[ "$(plutil -extract CFBundleIdentifier raw "$DEST/Contents/Info.plist")" != local.indexttsmac.studio ]] ||
+       [[ "$(plutil -extract CFBundleIdentifier raw "$DEST/Contents/Info.plist")" != local.indexttsmac.studio.lite ]] ||
        [[ "$(plutil -extract CFBundleExecutable raw "$DEST/Contents/Info.plist")" != IndexTTSMac ]] ||
        ! codesign --verify --deep --strict "$DEST"; then
         echo "目标不是本项目可验证的构建，已保留原目录。请先移走 $DEST" >&2

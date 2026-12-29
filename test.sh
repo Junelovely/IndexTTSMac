@@ -37,3 +37,5 @@ if [[ "${1:-}" == "integration" ]]; then
     shift
 fi
 if [[ $# != 0 ]]; then python3 Tests/smoke.py "$@"; fi
+swiftc Sources/{Script,Jobs,ModelAssets,ModelTransfer}.swift Tests/Download.swift -o "$C/download-test"
+python3 -B Tests/Download.py "$C/download-test"
