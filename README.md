@@ -4,6 +4,10 @@
 
 IndexTTSMac 是一款基于 [IndexTTS 2.0](https://github.com/index-tts/index-tts) 的原生 macOS 应用。界面使用 SwiftUI，推理使用 Swift 和 MLX，采用非量化 FP32 权重和 25 步扩散。Lite 版首次下载、转换模型和生成配音都在应用内完成。
 
+**[下载 Mac 图形安装器（1.14 MB）](https://github.com/Junelovely/IndexTTSMac/releases/download/installer-v1.0.0/IndexTTSMac-Setup.dmg)** · [安装说明](Installer/README.md) · [版本与校验文件](https://github.com/Junelovely/IndexTTSMac/releases/tag/installer-v1.0.0)
+
+适用于 Apple Silicon Mac，需 macOS 14 或更高版本、完整 Xcode 和 Metal Toolchain。安装器会引导你选择 Lite 或 Full，联网获取源码和依赖后在本机编译。安装器不含引擎或模型，未经 Apple 公证。请先确认有权使用[上游引擎](https://github.com/chenlu-hung/indextts2-mlx/tree/a1cd1cd7c52e0930e7cf5c55f4fe910167e2c51e)。
+
 [快速开始](#快速开始) · [使用指南](Docs/USAGE.md) · [开发指南](Docs/DEVELOPMENT.md) · [深色界面](Docs/compact.png) · [许可与致谢](#许可与致谢)
 
 ![IndexTTSMac 配音工作台。左侧选择参考音色和情感，中间编辑稿件与预览分段，右侧试听、对比和导出成品。](Docs/workspace.png)
@@ -21,7 +25,7 @@ IndexTTSMac 是一款基于 [IndexTTS 2.0](https://github.com/index-tts/index-tt
 
 ## 快速开始
 
-本仓库提供源码和本地打包脚本。首次构建需要访问 GitHub。使用模型前请阅读[模型许可](Notices/IndexTTS-ZH.txt)。
+使用图形安装器时，打开 DMG，双击 **IndexTTSMac Setup**，选择版本和引擎来源，再点「开始安装」。如需手动构建，请按下方步骤操作。使用模型前请阅读[模型许可](Notices/IndexTTS-ZH.txt)。
 
 | 版本 | 模型如何准备 | 适用场景 |
 | --- | --- | --- |
