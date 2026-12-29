@@ -1,12 +1,36 @@
-# IndexTTSMac
+# IndexTTS 2.0 for Mac
 
-**在 Apple Silicon Mac 上，用一段参考人声为文字配音。** 导入录音、挑选音色、调整语气，再把满意的版本导出为 WAV。模型准备好后，整个过程可以离线完成。
+**用一段参考人声，在 Mac 上为文字配音。** 拖入录音、选取音色，按 ⌘↩ 生成。可以用另一段录音引导情绪，也可以调节八维情感，试听对比后导出 WAV。
 
-IndexTTSMac 是一款基于 [IndexTTS 2.0](https://github.com/index-tts/index-tts) 的原生 macOS 应用。界面使用 SwiftUI，推理使用 Swift 和 MLX，采用非量化 FP32 权重和 25 步扩散。Lite 版首次下载、转换模型和生成配音都在应用内完成。
+IndexTTSMac 是为 Apple Silicon 开发的 [IndexTTS 2.0（IndexTTS2）](https://github.com/index-tts/index-tts) 原生 macOS 工作台。SwiftUI 界面，Swift + MLX 推理，Metal GPU 加速。保留非量化 FP32 权重和 25 步扩散。模型就绪后可断网使用。
 
-**[下载 Mac 图形安装器（1.14 MB）](https://github.com/Junelovely/IndexTTSMac/releases/download/installer-v1.0.0/IndexTTSMac-Setup.dmg)** · [安装说明](Installer/README.md) · [版本与校验文件](https://github.com/Junelovely/IndexTTSMac/releases/tag/installer-v1.0.0)
+**[下载图形安装器（1.14 MB）](https://github.com/Junelovely/IndexTTSMac/releases/download/installer-v1.0.0/IndexTTSMac-Setup.dmg)** · **[让 AI 帮你安装](AI_INSTALL.md)** · [安装说明](Installer/README.md) · [版本与校验文件](https://github.com/Junelovely/IndexTTSMac/releases/tag/installer-v1.0.0)
 
-适用于 Apple Silicon Mac，需 macOS 14 或更高版本、完整 Xcode 和 Metal Toolchain。安装器会引导你选择 Lite 或 Full，联网获取源码和依赖后在本机编译。安装器不含引擎或模型，未经 Apple 公证。请先确认有权使用[上游引擎](https://github.com/chenlu-hung/indextts2-mlx/tree/a1cd1cd7c52e0930e7cf5c55f4fe910167e2c51e)。
+安装器不含引擎、模型或成品应用，需联网在本机编译，未经 Apple 公证。请先确认有权使用[上游引擎](https://github.com/chenlu-hung/indextts2-mlx/tree/a1cd1cd7c52e0930e7cf5c55f4fe910167e2c51e)，并阅读[模型许可](Notices/IndexTTS-ZH.txt)。
+
+## 复制这段话给能操作 Mac 终端的 AI
+
+```text
+请在这台 Mac 上安装 IndexTTS 2.0 for Mac，按 https://github.com/Junelovely/IndexTTSMac/blob/main/AI_INSTALL.md 执行。先检查环境，优先复用已有的应用和模型，新装选 Lite。需要我确认的引擎来源、使用权限和模型下载一次问清。完成后校验并打开，告诉我安装位置和校验结果。
+```
+
+## 我的 Mac 能跑吗？
+
+| 项目 | 配置与建议 |
+| --- | --- |
+| 芯片与系统 | Apple Silicon（M 系列），应用最低部署目标 macOS 14。暂不支持 Intel Mac。 |
+| 统一内存 | 短句建议 **24 GB 起**，长稿或同时运行其他大应用建议 32 GB 以上。仅在 48 GB 机型实测，16 GB 可能出现内存压力，8 GB 不建议使用。 |
+| 磁盘 | Lite 应用约 19 MB，另需 6.09 GB 模型。Full 含模型约 6.11 GB。两版用同一套权重。 |
+| 安装空间 | Lite 构建需 5 GB，准备模型另预留 8 GB。Full 在已有模型之外需 12 GB 构建空间。Xcode 和缓存另计。 |
+| 安装工具 | 完整 Xcode、Metal Toolchain、Python 3.9+，源码方式另需 Git。工具版本须兼容当前系统。首次获取源码及模型需访问 GitHub 和 Hugging Face。 |
+
+### 为什么占用较小？
+
+- **安装体积**　应用直接使用 macOS 界面和音频框架，省去 Electron、Python 环境、PyTorch 和 Gradio。模型只保留推理所需的数据，Lite 更新时可以沿用已有模型。
+- **运行内存**　长稿按段依次合成，段间清理 MLX 缓存。合成进程在任务结束后退出，空闲时无需常驻整套模型，代价是下一次生成需要重新加载。
+- **原生支持**　应用和合成进程直接运行 arm64 代码，无需 Rosetta 2。MLX 使用统一内存，支持 Metal GPU 加速。CPU 也参与处理，当前没有专门接入 Apple 神经网络引擎（ANE）。
+
+在 **M4 Pro · 48 GB** 上断网合成一条 2.21 秒短句，系统记录的合成进程峰值占用为 **15.87 GB**，MLX 单独统计的活跃缓冲区峰值为 **8.71 GB**。两种峰值不能相加，也不能据此推算所有稿件的内存上限。[查看测量方法、原生支持范围与取舍](Docs/PERFORMANCE.md)
 
 [快速开始](#快速开始) · [使用指南](Docs/USAGE.md) · [开发指南](Docs/DEVELOPMENT.md) · [深色界面](Docs/compact.png) · [许可与致谢](#许可与致谢)
 
@@ -32,13 +56,7 @@ IndexTTSMac 是一款基于 [IndexTTS 2.0](https://github.com/index-tts/index-tt
 | **Lite** | 首次打开时从 Hugging Face 下载，或导入已有目录 | 日常使用和开发。更新应用时可继续使用原有模型 |
 | **Full** | 构建时将已校验的 11 个文件放入应用包 | 离线使用。移动整个应用即可保留模型 |
 
-第一次使用建议先构建 Lite。已有完整模型可直接查看 [Full 构建与 DMG 打包步骤](Docs/DEVELOPMENT.md#构建-full-与打包-dmg)。
-
-| 项目 | 要求 |
-| --- | --- |
-| 电脑与系统 | Apple Silicon Mac，macOS 14 或更高版本 |
-| 构建工具 | 完整 Xcode、Metal 工具链、Git 和 Python 3 |
-| 磁盘空间 | 模型约 6.09 GB，准备模型时请预留至少 8 GB，构建缓存另计 |
+两版都使用 IndexTTS 2.0。Lite 2.1 和 Full 2.0 是应用版本号。初次使用推荐 Lite。已有完整模型可直接查看 [Full 构建与 DMG 打包步骤](Docs/DEVELOPMENT.md#构建-full-与打包-dmg)。
 
 ### 1. 构建 Lite
 

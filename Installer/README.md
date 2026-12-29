@@ -1,4 +1,6 @@
-# IndexTTSMac 安装器
+# IndexTTS 2.0 for Mac 安装器
+
+可选用[适合 AI 助手的命令行安装流程](https://github.com/Junelovely/IndexTTSMac/blob/main/AI_INSTALL.md)，支持环境检查、复用已有模型、补齐下载和自动校验。
 
 适用于 macOS 14 及以上版本的 Apple Silicon Mac。此安装器不含推理引擎、模型或预编译的配音工作台。
 
