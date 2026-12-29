@@ -1,0 +1,10 @@
+IndexTTSMac 应用原创源码采用 MIT 许可。下列外部组件和模型由各权利人另行授权。请阅读 IndexTTS-ZH.txt 和 IndexTTS-EN.txt。
+IndexTTS 2.0 模型及算法来自 https://github.com/index-tts/index-tts
+MLX 版主权重 https://huggingface.co/vanch007/mlx-indextts2-standard-fp32
+W2V-BERT https://huggingface.co/facebook/w2v-bert-2.0
+RepCodec https://huggingface.co/amphion/MaskGCT
+CAMPPlus https://huggingface.co/funasr/campplus
+BigVGAN https://huggingface.co/nvidia/bigvgan_v2_22khz_80band_256x
+Swift 引擎与转换工具 https://github.com/chenlu-hung/indextts2-mlx
+该提交 a1cd1cd7c52e0930e7cf5c55f4fe910167e2c51e 未见独立 LICENSE 文件，未获得再分发许可。请勿对外分发此构建。源码通过本地构建脚本从原仓库获取，项目仅保存本应用编写的适配逻辑。
+依赖来自 https://github.com/ml-explore/mlx-swift 、https://github.com/ml-explore/mlx 、https://github.com/ml-explore/mlx-c 、https://github.com/apple/swift-numerics 及 https://github.com/apple/swift-argument-parser ，许可随附。
