@@ -21,7 +21,14 @@ IndexTTSMac 是一款基于 [IndexTTS 2.0](https://github.com/index-tts/index-tt
 
 ## 快速开始
 
-本仓库提供源码。首次构建需要访问 GitHub，Lite 版首次下载模型需要访问 Hugging Face。安装前请阅读[模型许可](Notices/IndexTTS-ZH.txt)。
+本仓库提供源码和本地打包脚本。首次构建需要访问 GitHub。使用模型前请阅读[模型许可](Notices/IndexTTS-ZH.txt)。
+
+| 版本 | 模型如何准备 | 适用场景 |
+| --- | --- | --- |
+| **Lite** | 首次打开时从 Hugging Face 下载，或导入已有目录 | 日常使用和开发。更新应用时可继续使用原有模型 |
+| **Full** | 构建时将已校验的 11 个文件放入应用包 | 离线使用。移动整个应用即可保留模型 |
+
+第一次使用建议先构建 Lite。已有完整模型可直接查看 [Full 构建与 DMG 打包步骤](Docs/DEVELOPMENT.md#构建-full-与打包-dmg)。
 
 | 项目 | 要求 |
 | --- | --- |
@@ -29,7 +36,7 @@ IndexTTSMac 是一款基于 [IndexTTS 2.0](https://github.com/index-tts/index-tt
 | 构建工具 | 完整 Xcode、Metal 工具链、Git 和 Python 3 |
 | 磁盘空间 | 模型约 6.09 GB，准备模型时请预留至少 8 GB，构建缓存另计 |
 
-### 1. 构建应用
+### 1. 构建 Lite
 
 ```sh
 git clone https://github.com/Junelovely/IndexTTSMac.git
@@ -40,7 +47,7 @@ xcrun metal --version
 
 构建完成后，项目目录里会出现 `IndexTTSMac.app`。若 Metal 版本检查失败，请先确认 Xcode 的 Metal 工具链已安装。
 
-### 2. 启动 Lite 版
+### 2. 启动并准备模型
 
 ```sh
 open ./IndexTTSMac.app
@@ -53,6 +60,17 @@ open ./IndexTTSMac.app
 - **中途退出**　再次打开应用，点「继续下载」。下载只在应用运行时进行。
 
 顶栏显示「IndexTTS 2.0」后即可生成。每次生成都会重新校验并加载模型，短句也需要等待加载完成。
+
+### 3. 可选的 Full 离线版
+
+默认模型准备好后，退出应用，回到仓库目录执行下列命令。请使用完整 Git 克隆，以便脚本读取 Full 所需的 `v2.0.0` 源码。
+
+```sh
+python3 Tools/build-full.py
+open "IndexTTSMac Full.app"
+```
+
+Full 应用约 6.11 GB，首次启动即可离线校验和使用。原模型目录会保留，Lite 可以继续使用它。
 
 ## 数据与隐私
 

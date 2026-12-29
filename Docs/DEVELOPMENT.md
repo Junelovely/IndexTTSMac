@@ -60,7 +60,6 @@ INDEXTTS_TEST_EXAMPLES="$HOME/IndexTTS-examples" ./test.sh integration
 
 测试音频、日志、模型、个人目录和本机构建产物均应留在本机。提交前请检查 `git diff --cached --stat` 及实际文件内容。
 
-
 ## Lite 版下载与验证
 
 [ModelPlan.json](../Resources/ModelPlan.json) 固定了上游提交、下载长度、校验值、张量头信息与文件布局。清单不含参数数据。运行时只读取固定布局的字节区间，不反序列化 Python 对象。切换权重版本时，需同时更新下载清单与最终文件哈希，并与参考转换结果逐项比对。
@@ -68,3 +67,34 @@ INDEXTTS_TEST_EXAMPLES="$HOME/IndexTTS-examples" ./test.sh integration
 `./test.sh` 包含本地 HTTP 服务模拟的中断、跨进程续传、错误范围、校验失败和文件冲突测试。运行 `bash Tests/setup.sh` 可在有图形会话和完整模型的 Mac 上验证欢迎窗口、目录导入、重新启动和进入工作台。可把已有模型目录作为第一个参数传入。
 
 `prepare.py` 和 `prepare.command` 保留为开发时的参考转换工具，不随 Lite 应用打包。构建 Lite 只需 Python 标准库。直接使用参考工具转换原始辅助权重时仍需 uv。
+
+## 构建 Full 与打包 DMG
+
+两个构建过程共享缓存，请依次执行。Full 可直接使用 Lite 准备的模型。首次运行 Full 构建脚本需要 Git 仓库中已有 [v2.0.0](https://github.com/Junelovely/IndexTTSMac/tree/v2.0.0) 对应的提交。浅克隆可以先运行 `git fetch origin tag v2.0.0`。如果手头只有源码压缩包，请按[首页步骤](../README.md#快速开始)完整克隆仓库。
+
+### 构建 Full
+
+[构建脚本](../Tools/build-full.py)在临时目录中检出固定版本，设置应用内模型路径，再逐个复制并校验模型文件。成功后会在仓库根目录生成独立签名的 `IndexTTSMac Full.app`。保留原来的模型目录，方便 Lite 继续使用。
+
+```sh
+python3 Tools/build-full.py
+```
+
+若使用自选目录，改用下列命令，将路径换成包含 11 个模型文件的目录。
+
+```sh
+python3 Tools/build-full.py --model "/Volumes/Audio/Models/standard"
+```
+
+Full 使用固定的 2.0 工作台和内置模型配置，启动时优先校验包内权重。当前分支对 Lite 2.1 的修改不会自动带入 Full。若要修改 Full 的构建逻辑，请查看脚本中的 `customize` 和 `embed` 函数。
+
+### 生成安装映像
+
+先构建对应的应用，再按需运行[打包脚本](../Tools/package.sh)。
+
+| 应用 | 打包命令 | 生成文件 |
+| --- | --- | --- |
+| `IndexTTSMac.app` | `bash Tools/package.sh Lite` | `IndexTTSMac-Lite.dmg` |
+| `IndexTTSMac Full.app` | `bash Tools/package.sh Full` | `IndexTTSMac-Full.dmg` |
+
+脚本会校验应用签名，生成磁盘映像，再挂载并复查其中的应用。Full 构建和 DMG 打包均会保留已有的同名目标，请先移走旧文件。安装映像只供本机构建验证，使用 ad hoc 签名，未经 Apple 公证。请遵守[第三方授权范围](../README.md#许可与致谢)，未经相应授权请勿分发成品。
