@@ -1,19 +1,23 @@
 # IndexTTS 2.0 for Mac
 
-**用一段参考人声，在 Mac 上为文字配音。** 拖入录音、选取音色，按 ⌘↩ 生成。可以用另一段录音引导情绪，也可以调节八维情感，试听对比后导出 WAV。
+**Apple Silicon 原生离线配音与声音克隆，支持[本地 MCP](Docs/LOCAL-MCP.md)。** 在 Mac 上拖入参考录音，输入文字，按 ⌘↩ 生成配音。也可以让 Codex 等 AI 助手使用已授权的音色，一次生成 2–16 条独立的 WAV 文件。
 
-IndexTTSMac 是为 Apple Silicon 开发的 [IndexTTS 2.0（IndexTTS2）](https://github.com/index-tts/index-tts) 原生 macOS 工作台。SwiftUI 界面，Swift + MLX 推理，Metal GPU 加速。保留非量化 FP32 权重和 25 步扩散。模型就绪后可断网使用。
+**[工作台 2.3](https://github.com/Junelovely/IndexTTSMac/tree/v2.3.0) · [安装器 1.2](https://github.com/Junelovely/IndexTTSMac/releases/tag/installer-v1.2.0) · [MCP v1 接入指南](Docs/LOCAL-MCP.md)**
 
-**工作台 2.3 新增 [本地 MCP](Docs/LOCAL-MCP.md)**。现在可以让 Codex 等支持 stdio 的 AI 助手使用已授权的音色配音，单篇生成一个 WAV，批量生成 2–16 个独立 WAV。关闭工作台后也能调用。
+- **在工作台配音**　用参考录音引导情绪，或手动调节八维情感。长稿可以边生成边试听，只重做需要修改的段落。
+- **从 AI 助手调用**　Lite 和 Full 均内置 stdio MCP 服务。一次配置后，客户端可在工作台关闭时按需启动服务，无需开放网络端口。
+- **实测通过**　已在一体版 2.3 上通过 Codex App Server 调用全部 6 个工具，完成状态检查、音色查询、单篇合成、批量合成、进度查询和任务取消。
+
+IndexTTSMac 基于 [IndexTTS 2.0（IndexTTS2）](https://github.com/index-tts/index-tts)，采用 SwiftUI、MLX Swift 和 Metal GPU 加速，保留非量化 FP32 权重和 25 步扩散。模型就绪后可断网合成。
 
 **[下载图形安装器 1.2（工作台 2.3）](https://github.com/Junelovely/IndexTTSMac/releases/download/installer-v1.2.0/IndexTTSMac-Setup.dmg)** · **[让 AI 帮你安装](https://github.com/Junelovely/IndexTTSMac/blob/main/AI_INSTALL.md)** · [安装说明](https://github.com/Junelovely/IndexTTSMac/blob/main/Installer/README.md) · [版本与校验文件](https://github.com/Junelovely/IndexTTSMac/releases/tag/installer-v1.2.0)
 
 安装器不含引擎、模型或成品应用，需联网在本机编译，未经 Apple 公证。请先确认有权使用[上游引擎](https://github.com/chenlu-hung/indextts2-mlx/tree/a1cd1cd7c52e0930e7cf5c55f4fe910167e2c51e)，并阅读[模型许可](Notices/IndexTTS-ZH.txt)。
 
-## 复制这段话给能操作 Mac 终端的 AI
+## 让 AI 安装工作台并接入 MCP
 
 ```text
-请在这台 Mac 上安装 IndexTTS 2.0 for Mac，按 https://github.com/Junelovely/IndexTTSMac/blob/main/AI_INSTALL.md 执行。先检查环境，优先复用已有的应用和模型，新装选 Lite。需要我确认的引擎来源、使用权限和模型下载一次问清。完成后校验并打开，告诉我安装位置和校验结果。
+请按 https://github.com/Junelovely/IndexTTSMac/blob/main/AI_INSTALL.md 在这台 Mac 上安装 IndexTTS 2.0 for Mac，并为当前客户端接入本地 MCP。先检查已有版本和模型，工作台需 2.3 或更高版本，新装选 Lite。保留旧版和原有客户端配置。需要确认的引擎来源、使用权限和模型下载请一次问清。校验后打开工作台，由我选择授权音色。用 health 和 list_voices 验证连接，告诉我安装位置和结果。
 ```
 
 ## 让 AI 助手生成配音
