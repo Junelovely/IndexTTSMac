@@ -4,12 +4,6 @@ import CryptoKit
 import IndexTTS2Kit
 #endif
 
-struct Segment: Sendable {
-    let text: String
-    let pieces: [String]?
-    var size: Int { pieces?.count ?? text.count }
-}
-
 enum Plan {
     static func verifiedTokenizer(_ folder: URL) throws -> TextTokenizer {
         let url = folder.appendingPathComponent("tokenizer.model")
@@ -30,12 +24,12 @@ enum Plan {
         if let issue = Script.issue(script) { throw Failure(issue) }
         guard (32...180).contains(limit) else { throw Failure("每段词元上限应在 32 到 180 之间") }
         var rows = [Segment]()
-        for line in Script.normalize(script).split(whereSeparator: \.isNewline) {
+        for (offset,line) in script.split(omittingEmptySubsequences:false,whereSeparator: \.isNewline).enumerated() {
             try Task.checkCancellation()
-            let text = String(line).trimmingCharacters(in:.whitespaces)
+            let text = Script.normalize(String(line))
             guard text.rangeOfCharacter(from:.letters) != nil else { continue }
             guard let tokenizer else {
-                rows += Script.split(text,limit:max(16,limit/2)).map { Segment(text:$0,pieces:nil) }
+                rows += Script.split(text,limit:max(16,limit/2)).map { Segment(text:$0,pieces:nil,line:offset+1) }
                 continue
             }
             let tokens = tokenizer.tokenize(text)
@@ -70,7 +64,7 @@ enum Plan {
                 guard display.rangeOfCharacter(from:.letters) != nil else {
                     throw Failure("分段后出现仅含符号的片段，请精简连续标点或调整上限")
                 }
-                rows.append(Segment(text:display,pieces:pieces))
+                rows.append(Segment(text:display,pieces:pieces,line:offset+1))
                 start=end
             }
         }

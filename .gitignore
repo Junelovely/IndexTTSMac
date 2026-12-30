@@ -1,4 +1,6 @@
 .DS_Store
+.gemini-task/
+.ruff_cache/
 ._*
 .build/
 .build-app.*/

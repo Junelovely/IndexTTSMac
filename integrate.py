@@ -116,3 +116,17 @@ adapt("TextTokenizer.swift",
     (54, 55, r"""            if !hasComma && !hasHyphen && (current.contains(",") || current.contains("\u{2581},")) {
 """),
 ])
+
+adapt("Profiling.swift",
+      "c987a7cb05143684daafc63f7aede5f5678471db2f868299165810f51e8a2921",
+      "78666fb860ce33ebdb9addb5e3a954d6a8044c3e3b4c758065ac9d518ac043da", [
+    (70, 70, r"""
+extension StageTimer {
+    public func measuredSeconds() -> [String:Double] {
+        lock.lock()
+        defer { lock.unlock() }
+        return totals
+    }
+}
+"""),
+])

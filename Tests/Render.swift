@@ -22,13 +22,56 @@ import SwiftUI
         studio.script = "清晨的第一班渡轮，轻轻靠上码头。\n\n今天是 2026 年的最后一个周末。趁风还小，一起去海边走走吧。"
         studio.mode = 2
         studio.levels = [0.33,0,0,0,0,0.08,0,0.35]
-        studio.start(checkOnly:true)
+        let light = ProcessInfo.processInfo.environment["INDEXTTS_RENDER_PREFLIGHT"] == "1"
+        let startup = ModelSetup(defaults:defaults,resources:URL(fileURLWithPath:FileManager.default.currentDirectoryPath).appendingPathComponent("IndexTTSMac.app/Contents/Resources"))
+        if light { startup.startup(studio) } else { studio.start(checkOnly:true) }
         let end = Date().addingTimeInterval(16)
-        while studio.busy && Date() < end { RunLoop.main.run(until:Date().addingTimeInterval(0.05)) }
-        precondition(studio.checked)
+        while (studio.busy || startup.active) && Date() < end { RunLoop.main.run(until:Date().addingTimeInterval(0.05)) }
+        precondition(light ? studio.canSubmit && !studio.checked : studio.checked)
         studio.status = "示例 · 仅展示界面"
+        let p1 = ProcessInfo.processInfo.environment["INDEXTTS_RENDER_P1"] == "1"
+        var dialogueDemo: SeriesRun?
+        if p1 {
+            try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+            func fixture(_ request:SeriesRequest) throws -> SeriesRun {
+                var job = studio.snapshot(root.appendingPathComponent("out.wav"))
+                job.series = request
+                if let first = request.dialogue?.first { job.script = first }
+                job.seed = 478
+                let run = try SeriesRun(job,work:root.appendingPathComponent("work"),persist:false)
+                run.parts = [Segment(text:"清晨的第一班渡轮，轻轻靠上码头。",pieces:["稿"]),
+                             Segment(text:"趁风还小，一起去海边走走吧。",pieces:["稿"],line:2)]
+                var wav = WaveJoin.header(22050)
+                wav.append(Data(repeating:3,count:44100))
+                try wav.write(to:run.shelf.url.appendingPathComponent("0.wav"))
+                run.takes[0] = try Take(run.shelf,index:0,seed:478)
+                run.current = 1
+                return run
+            }
+            studio.inlineRun = try fixture(SeriesRequest(moods:[],inline:true))
+            studio.busy = true
+            studio.progress = 0.65
+            studio.status = "第 2 / 2 段 · 扩散 5 / 25"
+            studio.dialogueText = "早上好。\n请进。\n今天晴。\n出发吧。"
+            dialogueDemo = try fixture(SeriesRequest(moods:[],dialogue:studio.dialogueLines))
+        }
         for (w,h) in [(860,590),(1100,760),(1440,900)] {
             for dark in [false,true] {
+                if p1, let run = studio.inlineRun {
+                    studio.stop()
+                    studio.following = dark ? 1 : nil
+                    if !dark && w == 860 { studio.playbackIssue = "播放失败，请检查音频和输出设备" }
+                    if dark && w == 1440 {
+                        let second = run.shelf.url.appendingPathComponent("1.wav")
+                        try FileManager.default.copyItem(at:run.takes[0]!.url,to:second)
+                        run.takes[1] = try Take(run.shelf,index:1,seed:479)
+                        run.current = nil
+                        studio.status = "正在拼接成品…"
+                        // Hold the pause for off-screen rendering, never start audio.
+                        studio.gapTask = Task { try? await Task.sleep(for:.seconds(10)) }
+                        precondition(studio.continuationMessage == "段间停顿 · 220 ms")
+                    }
+                }
                 let size = NSSize(width:w,height:h)
                 let window = NSWindow(contentRect:NSRect(origin:.zero,size:size),styleMask:[.borderless],backing:.buffered,defer:false)
                 window.isReleasedWhenClosed = false
@@ -51,6 +94,19 @@ import SwiftUI
                 window.close()
             }
         }
+        if p1 {
+            studio.stop()
+            studio.inlineRun = nil
+            studio.seriesRun = dialogueDemo
+            studio.status = "台词 2 / 4 · 生成语音编码"
+            try capturePanel("dialogue-light.png",dark:false)
+            studio.playbackIssue = "播放失败，请检查音频和输出设备"
+            try capturePanel("dialogue-dark.png",dark:true)
+            studio.busy = false
+            studio.close {}
+            return
+        }
+        if light { studio.close {}; return }
         // Exercise the same sheet and file publication path using the test vault.
         let export = root.appendingPathComponent("export.wav")
         var saved: Entry?
@@ -87,5 +143,98 @@ import SwiftUI
         }
         historyWindow.orderOut(nil)
         historyWindow.close()
+        for segments in [false,true] {
+            let work = root.appendingPathComponent("view-work")
+            var job = studio.snapshot(work.appendingPathComponent("result.wav"))
+            if !segments { job.script = "清晨的第一班渡轮，轻轻靠上码头。" }
+            job.series = SeriesRequest(moods:segments ? [] : Mood.allCases)
+            let run = try SeriesRun(job,work:work,persist:false)
+            if segments {
+                run.parts = try Plan.rows(job.script,limit:job.options.maxTextTokensPerSegment,tokenizer:Plan.verifiedTokenizer(studio.model))
+            }
+            for i in 0..<(segments ? run.count : 2) {
+                var wav = WaveJoin.header(22050)
+                wav.append(Data(repeating:1,count:44100))
+                try wav.write(to:run.shelf.url.appendingPathComponent("\(i).wav"))
+                run.takes[i] = try Take(run.shelf,index:i,seed:UInt64(478+i))
+            }
+            run.ended = segments
+            if !segments { run.current = 2 }
+            studio.seriesRun = run
+            studio.failed = false
+            studio.busy = !segments
+            studio.progress = segments ? nil : 0.55
+            studio.status = segments ? "示例 · 全稿已生成" : "示例 · 第 3 个版本"
+            studio.chosen = Set(Mood.allCases)
+            try capturePanel(segments ? "segments-dark.png" : "versions-light.png",dark:segments)
+        }
+        // Opt in with an authorized, synthetic reference. Run the signed app
+        // through Studio, then capture the real job outcomes in the panel.
+        if let path = ProcessInfo.processInfo.environment["INDEXTTS_TEST_SERIES_REF"] {
+            func waitForIdle() throws {
+                let stop = Date().addingTimeInterval(75)
+                while (studio.busy || !studio.loading.isEmpty) && Date() < stop {
+                    RunLoop.main.run(until:Date().addingTimeInterval(0.05))
+                }
+                guard !studio.busy && studio.loading.isEmpty else { throw Failure("试听任务超时") }
+            }
+            studio.script = "早上好。"
+            studio.mode = 1
+            studio.load(URL(fileURLWithPath:path),into:.voice,selection:Span(start:0,end:5))
+            try waitForIdle()
+            studio.invalidate(.emotion)
+            studio.chosen = [.natural,.warm]
+            studio.seedText = "478"
+            studio.autoHistory = false
+            let problem = studio.requiredReferenceIssue!
+            precondition(studio.seriesFeedback(variants:false).message == problem)
+            try capturePanel("sections-reference-invalid.png",dark:true)
+            studio.seriesRun = nil
+            precondition(!studio.seriesFeedback(variants:true).error)
+            try capturePanel("versions-ready.png",dark:false)
+            studio.settings.maxTextTokensPerSegment = 32
+            studio.script = String(repeating:"早上好。",count:10)
+            precondition(!studio.seriesFeedback(variants:true).disabled)
+            studio.startVariants()
+            try waitForIdle()
+            let error = studio.seriesFeedback(variants:true)
+            precondition(error.error && error.message.contains("限一个分段") && studio.requiredReferenceIssue == problem)
+            try capturePanel("versions-token-error.png",dark:false)
+            print("PASS · 实际引擎拒绝单行多段，保留独立情绪错误且仅显示任务失败原因")
+            studio.script = String(repeating:"晴",count:121)
+            let blocked = studio.seriesFeedback(variants:true)
+            precondition(blocked.disabled && blocked.message.contains("120"))
+            try capturePanel("versions-limit.png",dark:false)
+            studio.script = "早上好。"
+            studio.settings = Parameters()
+            studio.startVariants()
+            try waitForIdle()
+            let success = studio.seriesFeedback(variants:true)
+            guard !studio.failed, !success.error, studio.seriesRun?.takes.count == 2, success.message.contains("2 / 2"),
+                  studio.editorFeedback.error, studio.editorFeedback.message == problem else { throw Failure(studio.status) }
+            try capturePanel("versions-complete.png",dark:false)
+            print("PASS · 实际同音色两版本生成成功，短句面板无红色误报，普通编辑器仍保留失效提示")
+            studio.close {}
+        }
+
+        func capturePanel(_ name: String,dark: Bool) throws {
+            let window = NSWindow(contentRect:NSRect(x:0,y:0,width:630,height:500),styleMask:[.borderless],backing:.buffered,defer:false)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named:dark ? .darkAqua : .aqua)
+            let view = NSHostingView(rootView:DrawerView(studio:studio,drawer:.series).background(Color(nsColor:.windowBackgroundColor)).environment(\.colorScheme,dark ? .dark : .light))
+            window.contentView = view
+            window.setContentSize(NSSize(width:630,height:500))
+            window.setFrameOrigin(NSPoint(x:-4000,y:-3000))
+            window.orderBack(nil)
+            RunLoop.main.run(until:Date().addingTimeInterval(0.6))
+            view.layoutSubtreeIfNeeded()
+            window.display()
+            let image = view.bitmapImageRepForCachingDisplay(in:view.bounds)!
+            view.cacheDisplay(in:view.bounds,to:image)
+            try image.representation(using:.png,properties:[:])!.write(to:folder.appendingPathComponent(name))
+            print(name,view.bounds.size)
+            window.orderOut(nil)
+            window.close()
+        }
     }
 }

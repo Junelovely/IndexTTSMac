@@ -148,7 +148,11 @@ struct DrawerView: View {
                 Button("完成") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             Divider()
+            if drawer == .series || drawer == .history || drawer == .voices {
+                PlaybackWarning(studio:studio)
+            }
             switch drawer {
+            case .series: SeriesPanel(studio:studio)
             case .history: LibraryView(studio:studio,kind:.history)
             case .voices: LibraryView(studio:studio,kind:.voices)
             case .logs:
@@ -200,14 +204,19 @@ struct DrawerView: View {
                             }.padding(12).background(Color.card,in:RoundedRectangle(cornerRadius:12))
                         }
                     }
-                }.task {
+                }.task(id:studio.checked ? studio.model : nil) {
+                    rows = []
+                    error = ""
                     let text = studio.script, folder = studio.checked ? studio.model : nil
                     let limit = studio.settings.maxTextTokensPerSegment
                     do {
-                        rows = try await Task.detached {
+                        let prepared = try await Task.detached {
                             try Plan.rows(text,limit:limit,tokenizer:folder.map { try Plan.verifiedTokenizer($0) })
                         }.value
-                    } catch { self.error = (error as? Failure)?.message ?? "分词器无法读取，请重新校验模型" }
+                        if !Task.isCancelled { rows = prepared }
+                    } catch {
+                        if !Task.isCancelled { self.error = (error as? Failure)?.message ?? "分词器无法读取，请重新校验模型" }
+                    }
                 }
             }
             if !error.isEmpty { Text(error).foregroundStyle(.red) }

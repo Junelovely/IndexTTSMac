@@ -117,6 +117,7 @@ struct Advanced: View {
             if !studio.seedText.isEmpty && UInt64(studio.seedText) == nil {
                 Text("请输入 0 到 18446744073709551615 的整数").foregroundStyle(.red)
             }
+            Toggle("性能诊断 · 查看运行记录（可能减慢生成）",isOn:$studio.profiling).controlSize(.small)
             Text("固定种子可复用采样设置，不保证逐样本一致。").note()
         }.monospacedDigit().padding(20).frame(width:360)
     }

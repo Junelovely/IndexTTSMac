@@ -2,7 +2,7 @@ import AVFoundation
 import Accelerate
 import Foundation
 
-enum Drawer: String, Identifiable { case voices = "音色库", examples = "示例与预设", history = "生成历史", logs = "运行记录", preview = "分段预览", editor = "专注写稿"; var id: String { rawValue } }
+enum Drawer: String, Identifiable { case series = "试听台", voices = "音色库", examples = "示例与预设", history = "生成历史", logs = "运行记录", preview = "分段预览", editor = "专注写稿"; var id: String { rawValue } }
 enum Lane: Int, CaseIterable, Sendable { case voice, emotion, result, comparison }
 struct Clip: Sendable {
     let url: URL

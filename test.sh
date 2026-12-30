@@ -8,7 +8,7 @@ mkdir -p "$C"
 swiftc Sources/{Script,Jobs}.swift Tests/Unit.swift -o "$C/unit"
 "$C/unit"
 if [[ -f "$MODEL/tokenizer.model" ]]; then
-    swiftc "$KIT"/{Tokenizer,TextTokenizer,Normalize}.swift Sources/{Plan,Script}.swift Tests/TokenTest.swift -o "$C/tokenizer"
+    swiftc "$KIT"/{Tokenizer,TextTokenizer,Normalize}.swift Sources/{Plan,Script,Jobs}.swift Tests/TokenTest.swift -o "$C/tokenizer"
     "$C/tokenizer" "$MODEL/tokenizer.model"
 else
     echo "SKIP · 模型未准备，跳过真实分词测试"
@@ -18,7 +18,7 @@ plutil -lint IndexTTSMac.app/Contents/Info.plist
 plutil -extract NSMicrophoneUsageDescription raw IndexTTSMac.app/Contents/Info.plist
 python3 -B Tests/Preparation.py
 python3 -B Tests/Energy.py
-swiftc Sources/{Script,Jobs,Studio,Worker,Audio,Vault,Recorder,Actions}.swift Tests/Lifecycle.swift Tests/Storage.swift Tests/Revision.swift -o "$C/lifecycle"
+swiftc Sources/{Script,Jobs,Studio,Series,WaveJoin,Worker,Audio,Vault,Recorder,Actions}.swift Tests/Lifecycle.swift Tests/Storage.swift Tests/Revision.swift -o "$C/lifecycle"
 REAL_EXAMPLES="${INDEXTTS_TEST_EXAMPLES:-}"
 FIXTURES=$(mktemp -d)
 trap 'rm -rf -- "$FIXTURES"' EXIT

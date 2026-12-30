@@ -7,5 +7,5 @@ FIXTURES=$(mktemp -d)
 trap 'rm -rf -- "$FIXTURES"' EXIT
 export INDEXTTS_TEST_EXAMPLES="$FIXTURES"
 python3 -B Tests/fixtures.py "$INDEXTTS_TEST_EXAMPLES"
-swiftc Sources/{Audio,Script,Jobs,Studio,Recorder,Actions,Worker,Vault,Library,Settings,Window,Plan,WavePanel,ModelAssets,ModelTransfer,ModelSetup,Style}.swift "$KIT"/{Tokenizer,Normalize,TextTokenizer}.swift Tests/Render.swift -o "$C/render"
+swiftc Sources/{Audio,Script,Jobs,Studio,Series,WaveJoin,Recorder,Actions,Worker,Vault,Library,Settings,Window,SeriesPanel,Plan,WavePanel,ModelAudit,ModelAssets,ModelTransfer,ModelSetup,Style}.swift "$KIT"/{Tokenizer,Normalize,TextTokenizer}.swift Tests/Render.swift -o "$C/render"
 "$C/render" "${1:-$C/StudioScreens}"

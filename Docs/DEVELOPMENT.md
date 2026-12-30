@@ -70,11 +70,11 @@ INDEXTTS_TEST_EXAMPLES="$HOME/IndexTTS-examples" ./test.sh integration
 
 ## 构建 Full 与打包 DMG
 
-两个构建过程共享缓存，请依次执行。Full 可直接使用 Lite 准备的模型。首次运行 Full 构建脚本需要 Git 仓库中已有 [v2.0.0](https://github.com/Junelovely/IndexTTSMac/tree/v2.0.0) 对应的提交。浅克隆可以先运行 `git fetch origin tag v2.0.0`。如果手头只有源码压缩包，请按[首页步骤](../README.md#快速开始)完整克隆仓库。
+两个构建过程共享缓存，请依次执行。Full 可直接使用 Lite 准备的模型，也支持传入旧版一体包中的 `Contents/Resources/Models/standard` 目录。
 
 ### 构建 Full
 
-[构建脚本](../Tools/build-full.py)在临时目录中检出固定版本，设置应用内模型路径，再逐个复制并校验模型文件。成功后会在仓库根目录生成独立签名的 `IndexTTSMac Full.app`。保留原来的模型目录，方便 Lite 继续使用。
+[构建脚本](../Tools/build-full.py)将当前目录中的构建输入复制到临时目录，设置一体版应用标识，逐个复制并校验模型文件。成功后在仓库根目录生成独立签名的 `IndexTTSMac Full.app`，原模型目录保持不变。
 
 ```sh
 python3 Tools/build-full.py
@@ -86,7 +86,7 @@ python3 Tools/build-full.py
 python3 Tools/build-full.py --model "/Volumes/Audio/Models/standard"
 ```
 
-Full 使用固定的 2.0 工作台和内置模型配置，启动时优先校验包内权重。当前分支对 Lite 2.1 的修改不会自动带入 Full。若要修改 Full 的构建逻辑，请查看脚本中的 `customize` 和 `embed` 函数。
+Lite 和 Full 共用同一套源码，Full 启动时使用包内权重。菜单中的「本次使用外部模型」仅对当前会话生效。更新前请先导出临时成品并退出旧版，新包通过校验后再替换。
 
 ### 生成安装映像
 

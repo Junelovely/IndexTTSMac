@@ -80,6 +80,7 @@ final class Worker: @unchecked Sendable {
         try? output.fileHandleForWriting.close()
         try? errors.fileHandleForWriting.close()
         var pending = Data(), tail = Data()
+        var discarding = false
         var status: Int32 = 0
         let clock = ContinuousClock()
         var activity = clock.now
@@ -88,13 +89,17 @@ final class Worker: @unchecked Sendable {
         func drain() {
             let chunk = readAvailable(stdout)
             if !chunk.isEmpty { activity = clock.now }
-            pending.append(chunk)
-            while let end = pending.firstIndex(of:10) {
-                let line = String(decoding:pending[..<end],as:UTF8.self)
-                pending.removeSubrange(...end)
-                if !line.isEmpty && line.utf8.count <= 1024 { emit(line) }
+            // An oversized line cannot smuggle a valid suffix in the next read.
+            for byte in chunk {
+                if byte == 10 {
+                    if !discarding, !pending.isEmpty, let line = String(data:pending,encoding:.utf8) { emit(line) }
+                    pending.removeAll(keepingCapacity:true)
+                    discarding = false
+                } else if !discarding {
+                    if pending.count == 1024 { discarding = true }
+                    else { pending.append(byte) }
+                }
             }
-            if pending.count > 4096 { pending.removeAll() }
             tail.append(readAvailable(stderr))
             if tail.count > 8192 { tail = Data(tail.suffix(8192)) }
         }

@@ -11,7 +11,7 @@ extension Studio {
                    script:script,gap:gap,seed:seed,output:output,parameters:settings,
                    voiceSpan:clips[.voice]?.selection,emotionSpan:mode == 1 ? clips[.emotion]?.selection : nil,
                    randomEmotion:random,emotionRows:random ? Mix.rows(seed:seed) : nil,
-                   voiceStamp:clips[.voice]?.stamp,emotionStamp:mode == 1 ? clips[.emotion]?.stamp : nil)
+                   voiceStamp:clips[.voice]?.stamp,emotionStamp:mode == 1 ? clips[.emotion]?.stamp : nil, profile:profiling)
     }
 
     func resetParameters() { settings = Parameters(); seedText = ""; gap = 220 }
@@ -37,7 +37,10 @@ extension Studio {
         clear(lane)
         loading.insert(lane)
         let ref = lane == .voice || lane == .emotion
-        if ref && !busy && (lane == .voice || mode == 1) { failed = false }
+        if ref && !busy && (lane == .voice || mode == 1) {
+            resetSeriesFeedback()
+            failed = false
+        }
         let decoder = Task.detached(priority:.userInitiated) {
             try AudioFiles.inspect(url,reference:ref,selection:selection)
         }
@@ -50,7 +53,7 @@ extension Studio {
                 clips[lane] = clip
                 if lane == .voice { voice = url }
                 if lane == .emotion { reference = url }
-                if ref && !busy && (lane == .voice || mode == 1) {
+                if ref && !busy && !variantActivity && (lane == .voice || mode == 1) {
                     if let issue = requiredReferenceIssue { note(issue) }
                     else if voice != nil && (mode != 1 || reference != nil) {
                         failed = false
@@ -65,11 +68,16 @@ extension Studio {
     }
 
     func stop() {
+        playbackIssue = nil
+        gapTask?.cancel()
+        gapTask = nil
+        following = nil
         playbackID = UUID()
         playTask?.cancel()
         playTask = nil
         player?.stop()
         player = nil
+        playingShelf = nil
         playing = nil
         playingLane = nil
     }
@@ -98,9 +106,10 @@ extension Studio {
         enqueue(clip.url,lane:lane,range:range,muted:muted)
     }
 
-    private func enqueue(_ url: URL, lane: Lane?, range: Span?, muted: Bool) {
+    func enqueue(_ url: URL, lane: Lane?, range: Span?, muted: Bool, continuing: Int? = nil) {
         guard !closing, recorder.active == nil else { return }
         stop()
+        following = continuing
         let id = playbackID
         playingLane = lane
         playing = url
@@ -126,9 +135,16 @@ extension Studio {
                     playingTime = time
                     try await Task.sleep(for:.milliseconds(12))
                 }
-                if playbackID == id { stop() }
+                if playbackID == id {
+                    if let continuing, following == continuing { finishSegment(continuing) }
+                    else { stop() }
+                }
             } catch {
-                if playbackID == id { stop(); fail("播放失败，请检查音频和输出设备") }
+                guard playbackID == id, !Task.isCancelled, !closing else { return }
+                stop()
+                let reason = continuing == nil ? "播放失败，请检查音频和输出设备" : "接续试听失败，请检查音频和输出设备"
+                playbackIssue = reason
+                note(reason)
             }
         }
     }

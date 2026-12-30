@@ -15,29 +15,59 @@ import SwiftUI
     @Published var checking = false
     @Published var stopping = false
     private var started = false
+    private var preflighting = false
+    var preparing: Bool { active && !preflighting }
 
     init(defaults: UserDefaults = .standard, resources: URL = Bundle.main.resourceURL!) {
         self.defaults = defaults
         self.resources = resources
-        self.folder = defaults.url(forKey:key) ?? Studio.standard
-        self.paused = defaults.url(forKey:key) != nil
+        let pending = Studio.embedded ? nil : defaults.url(forKey:key)
+        self.folder = pending ?? Studio.standard
+        self.paused = pending != nil
     }
 
     func startup(_ studio: Studio) {
         guard !started else { return }
         started = true
-        guard !studio.busy, !studio.checked else { return }
+        guard !studio.busy, !studio.closing, studio.modelState == .pending else { return }
         if paused { shown = true; return }
-        do {
-            let plan = try ModelAsset.read(resources)
-            guard plan.allSatisfy({ FileManager.default.fileExists(atPath:studio.model.appendingPathComponent($0.name).path) })
-            else {
-                if studio.model != Studio.standard { message = "上次使用的目录不完整或未连接。可重新导入，或下载到下方位置。" }
+        preflight(studio)
+    }
+
+    private func preflight(_ studio: Studio) {
+        let id = UUID(), epoch = studio.modelEpoch, dir = studio.model, bundle = resources
+        session = id
+        active = true
+        preflighting = true
+        let check = Task.detached(priority:.userInitiated) {
+            try ModelAudit.preflight(dir,resources:bundle)
+        }
+        task = Task {
+            let result = await check.result
+            guard session == id else { return }
+            active = false
+            preflighting = false
+            task = nil
+            guard !studio.closing, !studio.busy, studio.modelEpoch == epoch,
+                  studio.model == dir, studio.modelState == .pending else { return }
+            switch result {
+            case .success:
+                studio.acceptPreflight()
+            case .failure(let error):
+                message = message ?? (error as? Failure)?.message ?? "模型目录不可用，请检查连接或重新导入。"
                 shown = true
-                return
             }
-            verify(studio.model,studio:studio,initial:true)
-        } catch { shown = true; message = error.localizedDescription }
+        }
+    }
+
+    // Explicit actions supersede any outstanding read on a disconnected volume.
+    private func abandonPreflight() {
+        guard preflighting else { return }
+        session = UUID()
+        task?.cancel()
+        task = nil
+        active = false
+        preflighting = false
     }
 
     func selectFolder(forImport: Bool, studio: Studio) {
@@ -55,27 +85,41 @@ import SwiftUI
 
     func setFolder(_ url: URL) {
         folder = url
-        paused = defaults.url(forKey:key) == url || FileManager.default.fileExists(atPath:url.appendingPathComponent(".IndexTTSMac-Downloads").path)
+        paused = defaults.url(forKey:key) == url
+        if !paused {
+            let current = session
+            Task {
+                let exists = await Task.detached {
+                    FileManager.default.fileExists(atPath:url.appendingPathComponent(".IndexTTSMac-Downloads").path)
+                }.value
+                if current == session && !preparing && folder == url && exists { paused = true }
+            }
+        }
         message = nil
         progress = nil
     }
 
-    func verify(_ url: URL, studio: Studio, initial: Bool = false) {
-        guard !studio.busy, !active, !studio.closing else { return }
-        let previous = studio.model
-        let previousValid = studio.checked
+    func verify(_ url: URL, studio: Studio) {
+        guard !studio.busy, !preparing, !studio.closing, studio.transfers == 0, studio.recorder.active == nil else { return }
+        let interrupted = preflighting
+        abandonPreflight()
+        session = UUID()
+        let previous = studio.model, prior = studio.modelState
         active = true
         checking = true
         message = nil
         progress = nil
         studio.select(url)
+        let epoch = studio.modelEpoch
         task = Task {
-            while studio.busy && !studio.closing { try? await Task.sleep(nanoseconds:80_000_000) }
+            while studio.busy && !studio.closing && studio.modelEpoch == epoch {
+                try? await Task.sleep(for:.milliseconds(40))
+            }
             active = false
             checking = false
             task = nil
-            guard !studio.closing else { return }
-            if studio.checked && !studio.failed {
+            guard !studio.closing, studio.model == url, studio.modelEpoch == epoch else { return }
+            if studio.checked && !studio.cancelled {
                 defaults.removeObject(forKey:key)
                 paused = false
                 folder = url
@@ -83,19 +127,17 @@ import SwiftUI
             } else {
                 shown = true
                 message = studio.status
-                if !initial && previous != url && previousValid {
-                    active = true
-                    checking = true
-                    studio.select(previous)
-                    while studio.busy && !studio.closing { try? await Task.sleep(nanoseconds:80_000_000) }
-                    active = false
-                    checking = false
+                if previous.standardizedFileURL.path != url.standardizedFileURL.path && (interrupted || prior != .pending) {
+                    studio.restoreModel(previous,state:prior)
+                    if interrupted { preflight(studio) }
                 }
             }
         }
     }
 
     func download(_ studio: Studio) {
+        guard !Studio.embedded else { return }
+        abandonPreflight()
         guard !active, !studio.busy else { return }
         let id = UUID(), destination = folder
         session = id
@@ -129,7 +171,7 @@ import SwiftUI
     }
 
     func pause() {
-        guard active, !checking else { return }
+        guard preparing, !checking else { return }
         stopping = true
         task?.cancel()
     }
@@ -148,7 +190,7 @@ import SwiftUI
 struct ModelSetupView: View {
     @ObservedObject var setup: ModelSetup
     @ObservedObject var studio: Studio
-    private var downloading: Bool { setup.active && !setup.checking }
+    private var downloading: Bool { setup.preparing && !setup.checking }
     private func amount(_ n: Int) -> String {
         n >= 1_000_000_000 ? String(format:"%.2f GB",Double(n)/1e9) : String(format:"%.1f MB",Double(n)/1e6)
     }
@@ -167,9 +209,9 @@ struct ModelSetupView: View {
                     .frame(width:50,height:50)
                     .background(LinearGradient(colors:[.teal,Color.studio],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:14))
                 VStack(alignment:.leading,spacing:5) {
-                    Text(setup.checking ? "正在校验模型" : downloading ? "正在准备语音模型" : setup.paused ? "继续准备语音模型" : "欢迎使用 IndexTTSMac")
+                    Text(setup.checking ? "正在校验模型" : Studio.embedded ? "检查内置模型" : downloading ? "正在准备语音模型" : setup.paused ? "继续准备语音模型" : "欢迎使用 IndexTTSMac")
                         .font(.system(size:21,weight:.semibold))
-                    Text("在 Mac 上合成语音，准备完成后即可离线使用。").foregroundStyle(.secondary)
+                    Text(Studio.embedded ? "可重新校验内置模型，或临时选择外部模型。" : "在 Mac 上合成语音，准备完成后即可离线使用。").foregroundStyle(.secondary)
                 }
             }
             VStack(alignment:.leading,spacing:15) {
@@ -200,16 +242,18 @@ struct ModelSetupView: View {
                             }
                         }.font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     } else if downloading { ProgressView().controlSize(.small) }
+                } else if Studio.embedded {
+                    Text("若内置文件损坏，请重新构建一体版。").note()
                 } else {
                     Text("将自动下载并校验模型文件。下载期间请预留 8 GB 可用空间。").note()
                 }
-                if !setup.checking {
+                if !Studio.embedded && !setup.checking {
                     HStack {
                         Image(systemName:"externaldrive").foregroundStyle(.secondary)
                         Text(setup.folder == Studio.standard ? "保存位置 · 默认模型目录" : (setup.folder.path as NSString).abbreviatingWithTildeInPath)
                             .truncationMode(.middle).lineLimit(1).help(setup.folder.path).font(.callout)
                         Spacer()
-                        if !setup.active {
+                        if !setup.preparing {
                             Button("更改…") { setup.selectFolder(forImport:false,studio:studio) }.controlSize(.small)
                             if setup.folder != Studio.standard {
                                 Button("默认") { setup.setFolder(Studio.standard) }.controlSize(.small)
@@ -221,7 +265,7 @@ struct ModelSetupView: View {
             if let issue = setup.message {
                 Label(issue,systemImage:"exclamationmark.triangle.fill").foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
             }
-            if setup.active {
+            if setup.preparing {
                 HStack {
                     Text(setup.checking ? "已完成的文件会保留在本机。" : "暂停或退出后，可从上次的位置继续。").note()
                     Spacer()
@@ -240,12 +284,16 @@ struct ModelSetupView: View {
                     Button("稍后") { setup.dismiss() }.keyboardShortcut(.cancelAction)
                     Spacer()
                     Button("导入已有模型…") { setup.selectFolder(forImport:true,studio:studio) }
-                    Button { setup.download(studio) } label: {
-                        Label(setup.paused ? "继续下载" : "立即下载",systemImage:"arrow.down.circle.fill")
-                            .font(.system(size:13,weight:.semibold)).foregroundStyle(.white)
-                            .padding(.horizontal,16).frame(height:34)
-                            .background(Color(red:0,green:0.45,blue:0.40),in:Capsule())
-                    }.buttonStyle(.plain).keyboardShortcut(.defaultAction)
+                    if Studio.embedded {
+                        Button("校验内置模型") { setup.verify(Studio.standard,studio:studio) }
+                    } else {
+                        Button { setup.download(studio) } label: {
+                            Label(setup.paused ? "继续下载" : "立即下载",systemImage:"arrow.down.circle.fill")
+                                .font(.system(size:13,weight:.semibold)).foregroundStyle(.white)
+                                .padding(.horizontal,16).frame(height:34)
+                                .background(Color(red:0,green:0.45,blue:0.40),in:Capsule())
+                        }.buttonStyle(.plain).keyboardShortcut(.defaultAction)
+                    }
                 }.controlSize(.large)
             }
         }.padding(26).frame(width:530).background(Color.workspace).tint(Color.studio)

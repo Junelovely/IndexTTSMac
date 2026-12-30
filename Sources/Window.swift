@@ -4,7 +4,7 @@ import SwiftUI
     weak var studio: Studio?
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let studio else { return .terminateNow }
-        if !studio.busy {
+        if !studio.busy && studio.transfers == 0 {
             studio.close {}
             return .terminateNow
         }
@@ -17,7 +17,7 @@ struct StudioApp: App {
     @NSApplicationDelegateAdaptor(TerminationDelegate.self) private var termination
     @StateObject private var studio = Studio()
     var body: some Scene {
-        Window("配音工作台", id: "studio") {
+        Window(Studio.embedded ? "配音工作台 · 一体版" : "配音工作台", id: "studio") {
             WindowContent(studio: studio)
                 .onAppear {
                     termination.studio = studio
@@ -105,24 +105,28 @@ struct WindowContent: View {
             Menu {
                 Text("IndexTTS 2.0 · MLX · FP32 · 25 步")
                 Text(studio.model.path)
-                Button("选择模型目录…") { setup.selectFolder(forImport:true,studio:studio) }
-                Button("默认目录") { setup.verify(Studio.standard,studio:studio) }
+                Button(Studio.embedded ? "本次使用外部模型…" : "选择模型目录…") { setup.selectFolder(forImport:true,studio:studio) }
+                Button(Studio.embedded ? "切回内置模型" : "默认目录") { setup.verify(Studio.standard,studio:studio) }
                 Button("重新校验") { setup.verify(studio.model,studio:studio) }
                 Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([studio.model]) }
                 Divider()
-                Button("下载或导入模型…") { setup.shown = true }
+                if Studio.embedded {
+                    Text(studio.model == Studio.standard ? "正在使用内置 FP32 模型" : "下次启动将使用内置模型")
+                } else {
+                    Button("下载或导入模型…") { setup.shown = true }
+                }
             } label: {
                 HStack(spacing:6) {
                     Circle().fill(studio.checked ? Color.studio : .orange).frame(width:7,height:7)
                     Text(studio.checked ? "IndexTTS 2.0" : studio.modelState.rawValue)
                 }
             }.menuStyle(.borderlessButton).fixedSize().help(studio.modelState.rawValue+" · FP32 · 25 步")
-                .disabled(studio.busy || recorder.active != nil)
+                .disabled(studio.busy || studio.transfers > 0 || recorder.active != nil)
             Spacer()
             Button("示例",systemImage:"sparkles.rectangle.stack") { studio.drawer = .examples }
-                .disabled(studio.busy || recorder.active != nil)
+                .disabled(studio.busy || studio.transfers > 0 || recorder.active != nil)
             Button(compact ? (studio.autoHistory ? "历史 · 自动保存" : "历史 · 仅临时") : "历史",systemImage:"clock.arrow.circlepath") { studio.drawer = .history }
-                .keyboardShortcut("h",modifiers:[.command,.shift]).disabled(studio.busy || recorder.active != nil)
+                .keyboardShortcut("h",modifiers:[.command,.shift]).disabled(studio.busy || studio.transfers > 0 || recorder.active != nil)
             Button { studio.drawer = .logs } label: { Image(systemName:"list.bullet.rectangle") }.help("运行记录")
         }.buttonStyle(.plain).padding(.horizontal,20).background(Color.card)
     }
@@ -136,10 +140,14 @@ struct Editor: View {
     @FocusState private var focus: Bool
     @State private var advanced = false
     var body: some View {
+        let feedback = studio.editorFeedback
         VStack(alignment:.leading,spacing:compact ? 9 : 14) {
             HStack {
                 Label("配音稿",systemImage:"text.alignleft").sectionLabel()
                 Spacer()
+                Button(studio.seriesRun == nil ? "多情绪 · 分段 · 批量" : "试听台 · \(studio.seriesRun?.takes.count ?? 0)",systemImage:"rectangle.stack.badge.play") {
+                    studio.drawer = .series
+                }.buttonStyle(.borderless).disabled(recorder.active != nil)
                 Text("\(studio.script.count) / 12000").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 Button { studio.drawer = .editor } label: { Image(systemName:"arrow.up.left.and.arrow.down.right") }
                     .buttonStyle(.plain).help("专注写稿 ⇧⌘E").keyboardShortcut("e",modifiers:[.command,.shift]).disabled(studio.busy)
@@ -154,7 +162,10 @@ struct Editor: View {
             }.frame(maxWidth:.infinity,maxHeight:.infinity)
                 .background(Color.workspace.opacity(0.54),in:RoundedRectangle(cornerRadius:11))
                 .overlay(RoundedRectangle(cornerRadius:11).stroke(focus ? Color.studio.opacity(0.65) : Color.primary.opacity(0.045)))
-            if wide && !compact { ReadingStrip(studio:studio) }
+            PlaybackWarning(studio:studio)
+            if let run = studio.inlineRun, run.count > 1 {
+                InlinePreview(studio:studio,run:run).disabled(recorder.active != nil)
+            } else if wide && !compact { ReadingStrip(studio:studio) }
             HStack(spacing:14) {
                 Button("分段预览",systemImage:"list.number") { studio.drawer = .preview }.disabled(studio.inputIssue != nil)
                 Button("高级参数",systemImage:"slider.horizontal.3") { advanced = true }
@@ -169,9 +180,8 @@ struct Editor: View {
                         if let fraction = studio.progress { ProgressView(value:fraction) }
                         else { ProgressView().progressViewStyle(.linear) }
                     }
-                    let message = studio.busy || studio.failed ? studio.status : studio.generationIssue ?? studio.status
-                    Text(message).font(.system(size:12)).foregroundStyle(studio.failed ? .red : Color.secondary)
-                        .lineLimit(2).help(message)
+                    Text(feedback.message).font(.system(size:12)).foregroundStyle(feedback.error ? .red : Color.secondary)
+                        .lineLimit(2).help(feedback.message)
                     if !compact && !studio.busy {
                         Button(studio.autoHistory ? "自动保留历史" : "仅临时保存",systemImage:studio.autoHistory ? "internaldrive" : "lock") {
                             studio.drawer = .history
@@ -187,7 +197,7 @@ struct Editor: View {
                             .padding(.horizontal,9).padding(.vertical,4)
                     }.buttonStyle(GenerateStyle())
                         .keyboardShortcut(.return,modifiers:.command).help("生成配音 ⌘↩")
-                        .disabled(studio.generationIssue != nil || recorder.active != nil)
+                        .disabled(feedback.disabled || studio.transfers > 0 || recorder.active != nil)
                 }
             }.frame(minHeight:compact ? 37 : 46)
         }.panel(compact ? 14 : 18)
@@ -208,7 +218,7 @@ struct Results: View {
                     Text("A 当前").tag(Lane.result)
                     Text("B 对照").tag(Lane.comparison)
                 }.labelsHidden().pickerStyle(.segmented).frame(width:148)
-                    .onChange(of:studio.currentLane) { _,_ in studio.stop() }
+                    .onChange(of:studio.currentLane) { _,_ in if studio.playingLane != nil { studio.stop() } }
             }
             if studio.loading.contains(lane) { ProgressView().frame(maxWidth:.infinity,minHeight:90) }
             else if studio.clips[lane] != nil {
@@ -336,5 +346,54 @@ struct GenerateStyle: ButtonStyle {
             .foregroundStyle(.white)
             .background(LinearGradient(colors:[Color(red:0.015,green:0.57,blue:0.51),Color(red:0.01,green:0.405,blue:0.39)],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:12))
             .opacity(enabled ? (configuration.isPressed ? 0.76 : 1) : 0.46)
+    }
+}
+
+struct PlaybackWarning: View {
+    @ObservedObject var studio: Studio
+    var body: some View {
+        if let issue = studio.playbackIssue {
+            HStack {
+                Label(issue,systemImage:"speaker.slash.fill").foregroundStyle(.red)
+                Spacer()
+                Button { studio.playbackIssue = nil } label: { Image(systemName:"xmark.circle") }
+                    .buttonStyle(.plain).accessibilityLabel("关闭播放提示")
+            }.font(.callout)
+        }
+    }
+}
+
+struct InlinePreview: View {
+    @ObservedObject var studio: Studio
+    let run: SeriesRun
+
+    var body: some View {
+        let i = min(studio.listenIndex,run.count-1)
+        let take = run.takes[i]
+        let active = studio.playingShelf === run.shelf || studio.following != nil
+        VStack(alignment:.leading,spacing:5) {
+            HStack(spacing:8) {
+                Label("\(run.takes.count)/\(run.count) 就绪",systemImage:"waveform").foregroundStyle(Color.studio)
+                Spacer(minLength:0)
+                Text("第 \(i+1) 段").monospacedDigit()
+                Stepper("选择分段",value:Binding(get:{i},set:{ studio.stop(); studio.listenIndex = $0 }),
+                        in:0...max(0,run.takes.count-1)).labelsHidden().disabled(run.takes.count < 2)
+                if active {
+                    Button("停止",systemImage:"stop.fill") { studio.stop() }
+                } else {
+                    Button("试听") { studio.audition(i,continuous:false) }.disabled(take == nil)
+                    Button("接续试听") { studio.audition(i,continuous:true) }
+                        .disabled(take == nil).help("从所选段开始顺序播放，后续未生成时等待")
+                }
+            }.controlSize(.small)
+            if let message = studio.continuationMessage {
+                Text(message).foregroundStyle(.secondary)
+            } else if !studio.inlineNotice.isEmpty {
+                Text(studio.inlineNotice).foregroundStyle(.secondary)
+            } else if run.parts.indices.contains(i) {
+                Text((take == nil ? "等待生成" : run.ended ? "任务快照" : "当前任务") + " · " + run.parts[i].text)
+                    .foregroundStyle(.secondary).lineLimit(1).help(run.parts[i].text)
+            }
+        }.font(.callout).padding(9).background(Color.studio.opacity(0.08),in:RoundedRectangle(cornerRadius:9))
     }
 }
