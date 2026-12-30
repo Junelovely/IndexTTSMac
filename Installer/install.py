@@ -12,8 +12,7 @@ import sys
 import tempfile
 
 REPO = "Junelovely/IndexTTSMac"
-LITE = ("6578c3ee340cdb8e96a9bf25258e1c8049ca5cfc", "a650f6787a2d0615e0e902025c56b9fd9ab41fe9f2d72017cca670f224dcad68")
-FULL = ("42f6cd8216cbf7b17778a400a5fecf83dfc885f4", "465116d23d87ab5333ac26484cffe68a051c3a3446099c3b3f16f3559f8b87d8")
+WORKBENCH = ("76e874483b1f8d462987f8b5c405416541712839", "0d64f67d7712c1d5e91ca8fedd77ad14d70dc4d00cac7ac9c07b9706cba101f8")
 ENGINE = "chenlu-hung/indextts2-mlx"
 REV = "a1cd1cd7c52e0930e7cf5c55f4fe910167e2c51e"
 ENGINE_SHA = "74f9befc052e6628a8419654f98316f925a627a04600c9ee98b2edda922f66d0"
@@ -102,11 +101,9 @@ def install(opts):
         cache = folder/"Cache"
         cache.mkdir(mode=0o700)
         update(8,"获取并校验应用源码")
-        lite = source(folder,"Lite",LITE)
-        repo = lite
+        repo = source(folder,opts.edition,WORKBENCH)
         if full:
-            repo = source(folder,"Full",FULL)
-            spec = importlib.util.spec_from_file_location("full",lite/"Tools/build-full.py")
+            spec = importlib.util.spec_from_file_location("full",repo/"Tools/build-full.py")
             builder = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(builder)
             builder.customize(repo)

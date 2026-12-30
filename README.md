@@ -6,7 +6,7 @@
 
 IndexTTSMac 是为 Apple Silicon 开发的 [IndexTTS 2.0（IndexTTS2）](https://github.com/index-tts/index-tts) 原生 macOS 工作台。SwiftUI 界面，Swift + MLX 推理，Metal GPU 加速。保留非量化 FP32 权重和 25 步扩散。模型就绪后可断网使用。
 
-**[下载图形安装器（1.14 MB）](https://github.com/Junelovely/IndexTTSMac/releases/download/installer-v1.0.0/IndexTTSMac-Setup.dmg)** · **[让 AI 帮你安装](AI_INSTALL.md)** · [安装说明](Installer/README.md) · [版本与校验文件](https://github.com/Junelovely/IndexTTSMac/releases/tag/installer-v1.0.0)
+**[下载图形安装器 1.1（工作台 2.2）](https://github.com/Junelovely/IndexTTSMac/releases/download/installer-v1.1.0/IndexTTSMac-Setup.dmg)** · **[让 AI 帮你安装](AI_INSTALL.md)** · [安装说明](Installer/README.md) · [版本与校验文件](https://github.com/Junelovely/IndexTTSMac/releases/tag/installer-v1.1.0)
 
 安装器不含引擎、模型或成品应用，需联网在本机编译，未经 Apple 公证。请先确认有权使用[上游引擎](https://github.com/chenlu-hung/indextts2-mlx/tree/a1cd1cd7c52e0930e7cf5c55f4fe910167e2c51e)，并阅读[模型许可](Notices/IndexTTS-ZH.txt)。
 

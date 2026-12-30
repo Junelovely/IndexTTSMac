@@ -2,7 +2,7 @@
 
 可选用[适合 AI 助手的命令行安装流程](https://github.com/Junelovely/IndexTTSMac/blob/main/AI_INSTALL.md)，支持环境检查、复用已有模型、补齐下载和自动校验。
 
-适用于 macOS 14 及以上版本的 Apple Silicon Mac。此安装器不含推理引擎、模型或预编译的配音工作台。
+安装器 1.1 在本机编译工作台 2.2，Lite 和 Full 共用相同版本的应用源码。适用于 macOS 14 及以上版本的 Apple Silicon Mac。此安装器不含推理引擎、模型或预编译的配音工作台。
 
 ## 开始前
 
@@ -19,7 +19,7 @@
 
 默认从本地导入已获授权的引擎源码包，格式为 GitHub codeload 提供的 tar.gz，提交为 a1cd1cd7c52e0930e7cf5c55f4fe910167e2c51e。此方式不会自动下载引擎。若有权从上游获取源码，也可主动选择联网获取。确认使用权限后点「开始安装」。
 
-安装器仅在本机编译，校验完成后将应用写入目标目录。安装日志保存在当前用户的 Library/Logs/IndexTTSMacInstaller 中。仅使用已获授权的声音与文本。使用模型前请阅读[模型许可](https://github.com/Junelovely/IndexTTSMac/blob/v2.1.0/Notices/IndexTTS-ZH.txt)和[组件来源](https://github.com/Junelovely/IndexTTSMac/blob/v2.1.0/Notices/Sources.txt)。
+安装器仅在本机编译，校验完成后将应用写入目标目录。安装日志保存在当前用户的 Library/Logs/IndexTTSMacInstaller 中。仅使用已获授权的声音与文本。使用模型前请阅读[模型许可](https://github.com/Junelovely/IndexTTSMac/blob/v2.2.0/Notices/IndexTTS-ZH.txt)和[组件来源](https://github.com/Junelovely/IndexTTSMac/blob/v2.2.0/Notices/Sources.txt)。
 
 ## 安装器源码
 
