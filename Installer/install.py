@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 REPO = "Junelovely/IndexTTSMac"
-WORKBENCH = ("76e874483b1f8d462987f8b5c405416541712839", "0d64f67d7712c1d5e91ca8fedd77ad14d70dc4d00cac7ac9c07b9706cba101f8")
+WORKBENCH = ("372d100aa45b624b2e2251d33a65c467b8ceb4d5", "0c5da4c48828ec4ead8c44efcb38498522ca214117ab60c4e0c9e8aa22ee27a9")
 ENGINE = "chenlu-hung/indextts2-mlx"
 REV = "a1cd1cd7c52e0930e7cf5c55f4fe910167e2c51e"
 ENGINE_SHA = "74f9befc052e6628a8419654f98316f925a627a04600c9ee98b2edda922f66d0"

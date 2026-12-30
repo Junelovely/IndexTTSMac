@@ -3,7 +3,7 @@ import AppKit
 
 private let accent = Color(red:0.008,green:0.45,blue:0.41)
 private let upstream = URL(string:"https://github.com/chenlu-hung/indextts2-mlx/tree/a1cd1cd7c52e0930e7cf5c55f4fe910167e2c51e")!
-private let docs = URL(string:"https://github.com/Junelovely/IndexTTSMac/tree/v2.2.0")!
+private let docs = URL(string:"https://github.com/Junelovely/IndexTTSMac/tree/v2.3.0")!
 
 @MainActor final class Wizard: ObservableObject {
     @Published var edition = "Lite"

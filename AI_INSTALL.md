@@ -24,13 +24,13 @@ sw_vers -productVersion
 
 需要 Apple Silicon、arm64 终端和 macOS 14 或以上。若在 Apple Silicon 上看到 x86_64，请切换到原生终端。短句建议 24 GB 起，详见[配置与实测](Docs/PERFORMANCE.md)。已有可用应用可直接使用。新建应用需完整 Xcode、Metal Toolchain、Git 和 Python 3.9+。缺少工具时请用户在 Xcode 完成首次设置、许可确认及组件安装。不要代为接受协议。
 
-本指南为工作台 2.2 的安装流程。已有可用的旧版时，安装助手会校验和复用它。若用户明确要升级，请先保留原应用和未导出的成品，选择新的空目录安装并校验后再切换。
+本指南为工作台 2.3 的安装流程。已有可用的旧版时，安装助手会校验和复用它。若用户明确要升级，请先保留原应用和未导出的成品，选择新的空目录安装并校验后再切换。
 
 ### 2. 在独立目录检查安装状态
 
 ```sh
 work="$(mktemp -d)" &&
-  /usr/bin/git clone -q --depth 1 --branch ai-install-v1.1.0 https://github.com/Junelovely/IndexTTSMac.git "$work/IndexTTSMac" &&
+  /usr/bin/git clone -q --depth 1 --branch ai-install-v1.2.0 https://github.com/Junelovely/IndexTTSMac.git "$work/IndexTTSMac" &&
   cd "$work/IndexTTSMac" &&
   /usr/bin/python3 -I -B Installer/assist.py check
 ```
@@ -85,6 +85,12 @@ work="$(mktemp -d)" &&
 | MODEL_REQUIRED | 2 | 应用存在但模型缺失，尚未打开。Lite 可按上一步补齐或在应用中导入。Full 请检查内置模型和应用来源。 |
 | ERROR | 1 | 报告具体错误与失败阶段。编译日志在 `~/Library/Logs/IndexTTSMacInstaller/`。 |
 
-向用户报告版本、应用位置、模型位置和检查结果。`requested_open` 表示已向 macOS 发出打开请求。确认工作台实际出现后再报告启动成功。若 `custom_lite_directory` 为真或应用曾使用其他目录，请在 Lite 中点「导入已有模型」选择本次验证的目录。工作台 2.2 启动预检通过后会显示「生成时完整校验」。如需立即验证，请在模型菜单点「重新校验」。
+向用户报告版本、应用位置、模型位置和检查结果。`requested_open` 表示已向 macOS 发出打开请求。确认工作台实际出现后再报告启动成功。若 `custom_lite_directory` 为真或应用曾使用其他目录，请在 Lite 中点「导入已有模型」选择本次验证的目录。工作台 2.3 启动预检通过后会显示「生成时完整校验」。如需立即验证，请在模型菜单点「重新校验」。
 
 验收使用空任务，不生成音频。用户要求试听时，再使用获授权的参考声音按[使用指南](Docs/USAGE.md)生成短句。不要将源码、引擎、模型或用户音频另行上传。
+
+### 5. 用户要求接入本地 MCP 时
+
+先用 `plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist"` 确认工作台为 2.3 或更高版本，`APP` 取上一步返回的实际应用路径。2.2 及更早版本即使通过模型校验也需要升级。按[本机 MCP 指南](Docs/LOCAL-MCP.md)在用户指定的客户端配置 `indextts` 服务，保留其他服务设置。不要自动授权整个音色库。
+
+让客户端调用 `health` 和 `list_voices`，核对开关、预检和音色授权。用户要求实测且有已获授权的音色时，合成一句短稿。异步任务须在同一连接中用 `get_job` 查询至结束，核对 WAV 后返回本地路径。区分配置已写入、客户端已连接和真实合成通过三种结果。
