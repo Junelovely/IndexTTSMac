@@ -119,7 +119,7 @@ import SwiftUI
             checking = false
             task = nil
             guard !studio.closing, studio.model == url, studio.modelEpoch == epoch else { return }
-            if studio.checked && !studio.cancelled {
+            if studio.checked && !studio.cancelled && !studio.engineBusy {
                 defaults.removeObject(forKey:key)
                 paused = false
                 folder = url

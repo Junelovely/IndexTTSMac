@@ -2,7 +2,7 @@ import AVFoundation
 import Accelerate
 import Foundation
 
-enum Drawer: String, Identifiable { case series = "试听台", voices = "音色库", examples = "示例与预设", history = "生成历史", logs = "运行记录", preview = "分段预览", editor = "专注写稿"; var id: String { rawValue } }
+enum Drawer: String, Identifiable { case mcp = "本地 MCP", series = "试听台", voices = "音色库", examples = "示例与预设", history = "生成历史", logs = "运行记录", preview = "分段预览", editor = "专注写稿"; var id: String { rawValue } }
 enum Lane: Int, CaseIterable, Sendable { case voice, emotion, result, comparison }
 struct Clip: Sendable {
     let url: URL
@@ -88,12 +88,19 @@ enum AudioFiles {
     }
 
     // Write only to a new staging path. AVAudioFile finalizes the WAV before publish.
-    static func write(_ source: URL, span: Span, to dest: URL, reference: Bool = false, expected: Stamp? = nil) throws {
+    static func write(_ source: URL, span: Span, to dest: URL, reference: Bool = false, expected: Stamp? = nil, reserved: Int32? = nil) throws {
         let stamp = try expected ?? Stamp(source)
         guard stamp.matches(source) else { throw Failure("参考文件已变更，请重新指定") }
         let input = try open(source)
         let rate = input.processingFormat.sampleRate
-        guard stamp.matches(source), !FileManager.default.fileExists(atPath:dest.path),
+        func ownsReservation() -> Bool {
+            guard let reserved else { return false }
+            var opened = stat(), current = stat()
+            return fstat(reserved,&opened)==0 && lstat(dest.path,&current)==0 &&
+                opened.st_ino==current.st_ino && opened.st_dev==current.st_dev &&
+                current.st_nlink==1 && current.st_mode & S_IFMT == S_IFREG
+        }
+        guard stamp.matches(source), reserved != nil ? ownsReservation() : !FileManager.default.fileExists(atPath:dest.path),
               source.standardizedFileURL != dest.standardizedFileURL else { throw Failure("音频选区或目标文件无效") }
         let frames = try span.frames(rate:rate,length:input.length,reference:reference)
         var remaining = Int64(frames.count)
@@ -103,6 +110,7 @@ enum AudioFiles {
             AVNumberOfChannelsKey:Int(input.processingFormat.channelCount), AVLinearPCMBitDepthKey:16,
             AVLinearPCMIsFloatKey:false, AVLinearPCMIsBigEndianKey:false, AVLinearPCMIsNonInterleaved:false]
         let file = try AVAudioFile(forWriting:dest,settings:settings)
+        if reserved != nil && !ownsReservation() { throw Failure("参考暂存文件已变更") }
         input.framePosition = frames.lowerBound
         while remaining > 0 {
             try Task.checkCancellation()

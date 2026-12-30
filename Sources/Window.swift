@@ -65,6 +65,16 @@ struct WindowContent: View {
             if !studio.busy { studio.checkLinks() }
         }
         .onAppear { setup.startup(studio) }
+        .task {
+            while !Task.isCancelled {
+                await Task.detached(priority:.utility) {
+                    MCPTicket.reclaimAbandoned()
+                    MCPPolicy.expire()
+                    MCPOutput.rotate()
+                }.value
+                try? await Task.sleep(for:.seconds(60))
+            }
+        }
         .onDisappear { setup.pause() }
         .disabled(setup.shown)
         .accessibilityHidden(setup.shown)
@@ -123,6 +133,8 @@ struct WindowContent: View {
             }.menuStyle(.borderlessButton).fixedSize().help(studio.modelState.rawValue+" · FP32 · 25 步")
                 .disabled(studio.busy || studio.transfers > 0 || recorder.active != nil)
             Spacer()
+            Button("MCP",systemImage:"point.3.connected.trianglepath.dotted") { studio.drawer = .mcp }
+                .help("本机调用、音色授权与运行任务").disabled(recorder.active != nil)
             Button("示例",systemImage:"sparkles.rectangle.stack") { studio.drawer = .examples }
                 .disabled(studio.busy || studio.transfers > 0 || recorder.active != nil)
             Button(compact ? (studio.autoHistory ? "历史 · 自动保存" : "历史 · 仅临时") : "历史",systemImage:"clock.arrow.circlepath") { studio.drawer = .history }

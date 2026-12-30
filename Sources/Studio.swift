@@ -212,6 +212,7 @@ struct LibraryNotice: Equatable {
     private var onClosed: (() -> Void)?
     private var part = ""
     private var reportedFailure: String?
+    private(set) var engineBusy = false
 
     init(executable: URL = Bundle.main.executableURL!, defaults: UserDefaults = .standard, vault: Vault = Vault()) {
         self.vault = vault
@@ -251,6 +252,8 @@ struct LibraryNotice: Equatable {
         guard !busy, !closing, transfers == 0, recorder.active == nil else { return }
         variantActivity = series?.variants == true
         dialogueActivity = series?.dialogue != nil
+        engineBusy = LocalLock() == nil
+        if engineBusy { fail("引擎正忙，请稍后重试"); return }
         if !checkOnly && original == nil {
             if !seedText.isEmpty && UInt64(seedText) == nil { fail("种子应为非负整数"); return }
             let checkEmotion = mode == 1 && series?.variants != true
@@ -323,6 +326,7 @@ struct LibraryNotice: Equatable {
         child.start(executable:executable, request:request) { [self] line in
             guard worker === child else { return }
             switch line {
+            case "@busy": engineBusy = true
             case Stage.verifying:
                 try? FileManager.default.removeItem(at:request)
                 modelState = .checking
@@ -378,6 +382,14 @@ struct LibraryNotice: Equatable {
             work = nil
             progress = nil
             busy = false
+            if engineBusy {
+                modelState = priorState
+                original?.redoIndex = nil
+                fail("引擎正忙，请稍后重试")
+                if exit.safeToClean { try? FileManager.default.removeItem(at:temp) }
+                if closing { finishClose() }
+                return
+            }
             if cancelled && modelState != .invalid {
                 if priorState == .invalid { modelState = .invalid }
                 else if job.model != model || !exit.safeToClean { modelState = .pending }

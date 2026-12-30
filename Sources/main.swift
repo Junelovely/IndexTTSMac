@@ -2,9 +2,23 @@ import Foundation
 import SwiftUI
 import IndexTTS2Kit
 
-if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--job" {
+let arguments = CommandLine.arguments
+if arguments.dropFirst().first == "--mcp" {
+    guard arguments.count == 2 else { exit(64) }
+    MainActor.assumeIsolated { MCPServer.serve() }
+} else if arguments.dropFirst().first == "--job" {
+    if arguments.count == 5, arguments[3] == "--watch-parent", let parent = Int32(arguments[4]), parent > 1 {
+        guard getppid() == parent else { exit(70) }
+        DispatchQueue.global(qos:.userInitiated).async {
+            while getppid() == parent { usleep(100_000) }
+            _exit(70)
+        }
+    } else if arguments.count != 3 { exit(64) }
+    guard let lease = LocalLock() else { Engine.status("@busy"); exit(75) }
+    defer { withExtendedLifetime(lease) {} }
     do {
         let job = try JSONDecoder().decode(Job.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2])))
+        if arguments.count == 5 { Engine.status("@received") }
         try Engine.run(job)
     } catch {
         let message: String

@@ -1,12 +1,12 @@
 # IndexTTS 2.0 for Mac
 
-**工作台 2.2** · 长稿第一段生成后即可试听。一次输入 2–16 条台词，逐条导出 WAV。支持同稿多情绪对比、指定段落重做和本机性能诊断。[查看操作方法](Docs/STUDIO-DEVELOPMENT.md)
-
 **用一段参考人声，在 Mac 上为文字配音。** 拖入录音、选取音色，按 ⌘↩ 生成。可以用另一段录音引导情绪，也可以调节八维情感，试听对比后导出 WAV。
 
 IndexTTSMac 是为 Apple Silicon 开发的 [IndexTTS 2.0（IndexTTS2）](https://github.com/index-tts/index-tts) 原生 macOS 工作台。SwiftUI 界面，Swift + MLX 推理，Metal GPU 加速。保留非量化 FP32 权重和 25 步扩散。模型就绪后可断网使用。
 
-**[下载图形安装器 1.1（工作台 2.2）](https://github.com/Junelovely/IndexTTSMac/releases/download/installer-v1.1.0/IndexTTSMac-Setup.dmg)** · **[让 AI 帮你安装](AI_INSTALL.md)** · [安装说明](Installer/README.md) · [版本与校验文件](https://github.com/Junelovely/IndexTTSMac/releases/tag/installer-v1.1.0)
+**工作台 2.3 新增 [本地 MCP](Docs/LOCAL-MCP.md)**。现在可以让 Codex 等支持 stdio 的 AI 助手使用已授权的音色配音，单篇生成一个 WAV，批量生成 2–16 个独立 WAV。关闭工作台后也能调用。
+
+**[下载图形安装器 1.2（工作台 2.3）](https://github.com/Junelovely/IndexTTSMac/releases/download/installer-v1.2.0/IndexTTSMac-Setup.dmg)** · **[让 AI 帮你安装](https://github.com/Junelovely/IndexTTSMac/blob/main/AI_INSTALL.md)** · [安装说明](https://github.com/Junelovely/IndexTTSMac/blob/main/Installer/README.md) · [版本与校验文件](https://github.com/Junelovely/IndexTTSMac/releases/tag/installer-v1.2.0)
 
 安装器不含引擎、模型或成品应用，需联网在本机编译，未经 Apple 公证。请先确认有权使用[上游引擎](https://github.com/chenlu-hung/indextts2-mlx/tree/a1cd1cd7c52e0930e7cf5c55f4fe910167e2c51e)，并阅读[模型许可](Notices/IndexTTS-ZH.txt)。
 
@@ -15,6 +15,16 @@ IndexTTSMac 是为 Apple Silicon 开发的 [IndexTTS 2.0（IndexTTS2）](https:/
 ```text
 请在这台 Mac 上安装 IndexTTS 2.0 for Mac，按 https://github.com/Junelovely/IndexTTSMac/blob/main/AI_INSTALL.md 执行。先检查环境，优先复用已有的应用和模型，新装选 Lite。需要我确认的引擎来源、使用权限和模型下载一次问清。完成后校验并打开，告诉我安装位置和校验结果。
 ```
+
+## 让 AI 助手生成配音
+
+1. 在工作台顶部点 **MCP**，授权库内音色，或添加有效期为 2 小时的临时参考。需要长期保存成品时，先选项目输出文件夹。
+2. 启用本机调用，点「自检」。用「复制配置」接入支持 stdio 的客户端。Codex 用户可直接使用[终端配置命令](Docs/LOCAL-MCP.md#接入-codex)。
+3. 在客户端新建对话，试试下面的指令。
+
+> 使用 indextts 查看可用音色。如果只有一个，用亲切的语气把“欢迎回来。”和“今天我们从海边出发。”分别生成两条配音。等两条都完成后，给我两个 WAV 文件的路径。
+
+MCP 默认关闭。开启后，同一 macOS 账户的客户端共享已授权音色。合成在本机完成，客户端仍可能把文字或结果发送给远程模型。详见[授权、任务和输出管理](Docs/LOCAL-MCP.md)。
 
 ## 我的 Mac 能跑吗？
 
@@ -66,7 +76,7 @@ IndexTTSMac 是为 Apple Silicon 开发的 [IndexTTS 2.0（IndexTTS2）](https:/
 | **Lite** | 首次打开时从 Hugging Face 下载，或导入已有目录 | 日常使用和开发。更新应用时可继续使用原有模型 |
 | **Full** | 构建时将已校验的 11 个文件放入应用包 | 离线使用。移动整个应用即可保留模型 |
 
-两版都使用 IndexTTS 2.0。Lite 和 Full 共享 2.2 工作台，区别在模型存放位置。初次使用推荐 Lite。已有完整模型可直接查看 [Full 构建与 DMG 打包步骤](Docs/DEVELOPMENT.md#构建-full-与打包-dmg)。
+两版都使用 IndexTTS 2.0。Lite 和 Full 共享 2.3 工作台，区别在模型存放位置。初次使用推荐 Lite。已有完整模型可直接查看 [Full 构建与 DMG 打包步骤](Docs/DEVELOPMENT.md#构建-full-与打包-dmg)。
 
 ### 1. 构建 Lite
 

@@ -152,6 +152,7 @@ struct DrawerView: View {
                 PlaybackWarning(studio:studio)
             }
             switch drawer {
+            case .mcp: MCPPanel(studio:studio)
             case .series: SeriesPanel(studio:studio)
             case .history: LibraryView(studio:studio,kind:.history)
             case .voices: LibraryView(studio:studio,kind:.voices)

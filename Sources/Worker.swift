@@ -9,6 +9,12 @@ final class Worker: @unchecked Sendable {
         let diagnostic: String
         let safeToClean: Bool
     }
+    private let watchParent: Bool
+    private let idleLimit:Duration
+    init(watchParent: Bool = false, idleLimit:Duration = .seconds(900)) {
+        self.watchParent = watchParent
+        self.idleLimit = idleLimit
+    }
     private let lock = NSLock()
     private var stopRequested = false
     private var stopping: Bool { lock.withLock { stopRequested } }
@@ -45,7 +51,7 @@ final class Worker: @unchecked Sendable {
         var mask = sigset_t()
         try check(posix_spawnattr_setsigmask(&attr,&mask))
         try check(posix_spawnattr_setflags(&attr,Int16(POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGMASK)))
-        var args = [path,"--job",request].map { strdup($0) } + [nil]
+        var args = ([path,"--job",request] + (watchParent ? ["--watch-parent",String(getpid())] : [])).map { strdup($0) } + [nil]
         defer { args.forEach { free($0) } }
         var pid: pid_t = 0
         try check(posix_spawn(&pid,path,&actions,&attr,&args,environ))
@@ -135,7 +141,7 @@ final class Worker: @unchecked Sendable {
                     watcher.resume()
                     return Exit(success:false,diagnostic:"系统暂未回收推理进程，已延后清理",safeToClean:false)
                 }
-            } else if stopping || now >= activity + .seconds(900) {
+            } else if stopping || now >= activity + idleLimit {
                 timeout = !stopping
                 term = now
                 kill(pid,SIGTERM)
@@ -155,4 +161,29 @@ final class Worker: @unchecked Sendable {
         else { hint = "推理进程异常退出" }
         return Exit(success:status == 0 && !timeout,diagnostic:"\(hint)（\(code)）",safeToClean:true)
     }
+}
+
+// Permanent advisory lock files are never unlinked. Closing the owning
+// descriptor (including process death) releases exactly that reservation.
+final class LocalLock {
+    static let root = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support/IndexTTSMac")
+    static let runtime = root.appendingPathComponent("mcp-runtime")
+    static func directory(_ url: URL) throws {
+        try FileManager.default.createDirectory(at:url,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        var s = stat()
+        guard lstat(url.path,&s)==0, s.st_uid==getuid(), s.st_mode & S_IFMT == S_IFDIR,
+              url == root || s.st_mode & 0o077 == 0 else { throw Failure("本地任务目录不可用") }
+    }
+    let fd: Int32
+    init?(_ name:String = "model") {
+        do { try Self.directory(Self.root); try Self.directory(Self.runtime) } catch { return nil }
+        let n = open(Self.runtime.appendingPathComponent(name+".lock").path,O_RDWR|O_CREAT|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK,0o600)
+        var s = stat()
+        guard n >= 0 else { return nil }
+        guard fstat(n,&s)==0, s.st_uid==getuid(), s.st_mode & S_IFMT == S_IFREG, s.st_nlink==1,
+              flock(n,LOCK_EX|LOCK_NB)==0 else { close(n); return nil }
+        fd = n
+    }
+    deinit { close(fd) }
 }

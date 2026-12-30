@@ -94,6 +94,17 @@ import SwiftUI
                 window.close()
             }
         }
+        if let path = ProcessInfo.processInfo.environment["INDEXTTS_ISOLATED_HOME"] {
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            guard home.resolvingSymlinksInPath().path==URL(fileURLWithPath:path).resolvingSymlinksInPath().path,
+                  FileManager.default.fileExists(atPath:home.appendingPathComponent(".mcp-test").path) else { exit(90) }
+            studio.busy = false
+            studio.stop()
+            try capturePanel("mcp-disabled.png",dark:false,drawer:.mcp)
+            try MCPPolicy.grantTemporary([studio.clips[.voice]!])
+            try MCPPolicy.update { $0.enabled = true }
+            try capturePanel("mcp-enabled.png",dark:true,drawer:.mcp)
+        }
         if p1 {
             studio.stop()
             studio.inlineRun = nil
@@ -217,11 +228,11 @@ import SwiftUI
             studio.close {}
         }
 
-        func capturePanel(_ name: String,dark: Bool) throws {
+        func capturePanel(_ name: String,dark: Bool,drawer:Drawer = .series) throws {
             let window = NSWindow(contentRect:NSRect(x:0,y:0,width:630,height:500),styleMask:[.borderless],backing:.buffered,defer:false)
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named:dark ? .darkAqua : .aqua)
-            let view = NSHostingView(rootView:DrawerView(studio:studio,drawer:.series).background(Color(nsColor:.windowBackgroundColor)).environment(\.colorScheme,dark ? .dark : .light))
+            let view = NSHostingView(rootView:DrawerView(studio:studio,drawer:drawer).background(Color(nsColor:.windowBackgroundColor)).environment(\.colorScheme,dark ? .dark : .light))
             window.contentView = view
             window.setContentSize(NSSize(width:630,height:500))
             window.setFrameOrigin(NSPoint(x:-4000,y:-3000))
